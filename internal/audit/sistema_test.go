@@ -3,7 +3,9 @@
 package audit
 
 import (
+	"encoding/json"
 	"net"
+	"strings"
 	"testing"
 )
 
@@ -119,5 +121,50 @@ func TestNormMAC(t *testing.T) {
 		if g := NormMAC(in); g != out {
 			t.Errorf("%s → %s, atteso %s", in, g, out)
 		}
+	}
+}
+
+func TestControlliAltriSistemi(t *testing.T) {
+	var got []string
+	add := func(check, sev, subject string, args ...string) { got = append(got, check+":"+sev) }
+	val := map[string]string{
+		"security.bsd.see_other_uids": "1", "security.bsd.unprivileged_proc_debug": "0",
+		"net.inet.tcp.blackhole": "2", "net.inet.udp.blackhole": "0", "kern.securelevel": "-1",
+		"net.inet.ip.forwarding": "1",
+	}
+	valutaSysctl(sysctlPerSistema["freebsd"], func(k string) (string, bool) { v, ok := val[k]; return v, ok }, add)
+	atteso := "sec_see_other_uids:info sec_blackhole:info sec_securelevel:info ip_forward:info"
+	if strings.Join(got, " ") != atteso {
+		t.Fatalf("FreeBSD: %v", got)
+	}
+	got = nil
+	valutaMac("sip", "System Integrity Protection status: disabled.", add)
+	valutaMac("gatekeeper", "assessments enabled", add)
+	valutaMac("filevault", "FileVault is Off.", add)
+	if strings.Join(got, " ") != "mac_sip_off:critical mac_filevault_off:warning" {
+		t.Fatalf("macOS: %v", got)
+	}
+	if n := ContaRegole("ipfw", "00100 allow ip from any to any via lo0\n65535 deny ip from any to any\n"); n != 1 {
+		t.Fatalf("ipfw: %d", n)
+	}
+	if n := ContaRegole("pf", "block return all\npass out all\n"); n != 2 {
+		t.Fatalf("pf: %d", n)
+	}
+}
+
+func TestControlliWindows(t *testing.T) {
+	js := `{"users":[{"name":"Administrator","enabled":true,"password_required":true,"sid":"S-1-5-21-1-2-3-500"},
+	{"name":"Guest","enabled":false,"password_required":false,"sid":"S-1-5-21-1-2-3-501"},
+	{"name":"mario","enabled":true,"password_required":false,"sid":"S-1-5-21-1-2-3-1001"}],
+	"admins":["PC\\Administrator","PC\\mario"],"uac":1,"rdp":1,"nla":0,"smb1":-1,"defender":0,"fw_rules":42}`
+	var s SicurezzaWindows
+	if err := json.Unmarshal([]byte(js), &s); err != nil {
+		t.Fatal(err)
+	}
+	var got []string
+	ValutaWindows(s, func(check, sev, subject string, args ...string) { got = append(got, check+":"+sev) })
+	atteso := "win_admin:warning win_nopassword:critical win_admins:info win_rdp_nla:warning win_defender_off:warning win_fw_rules:info"
+	if strings.Join(got, " ") != atteso {
+		t.Fatalf("Windows: %v", got)
 	}
 }

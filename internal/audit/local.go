@@ -452,6 +452,10 @@ func auditLocal(ctx context.Context, priv bool, s *Scan) ([]Finding, []Socket, [
 		fw = "iptables"
 	}
 	regole := -1
+	if !regoleNote {
+		// gli altri sistemi: i loro controlli, e con i privilegi le regole di pf o ipfw
+		regole = controlliSistema(ctx, priv, fw, add)
+	}
 	if priv && regoleNote {
 		n1, e1 := strconv.Atoi(strings.TrimSpace(sez["nft"]))
 		n2, e2 := strconv.Atoi(strings.TrimSpace(sez["iptables"]))

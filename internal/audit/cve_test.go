@@ -295,3 +295,14 @@ func TestPrimaRiga(t *testing.T) {
 		t.Errorf("%q", g)
 	}
 }
+
+// Record OSV diversi dello stesso CVE: i riferimenti non si ripetono.
+func TestRiferimentiUnici(t *testing.T) {
+	var l []string
+	for _, u := range []string{"https://a", "https://b", "https://a", "https://b", "https://c"} {
+		l = aggiungiRif(l, u)
+	}
+	if len(l) != 3 {
+		t.Fatal(l)
+	}
+}

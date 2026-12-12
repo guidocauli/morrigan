@@ -529,7 +529,7 @@ func (c *cercatore) nvd(ctx context.Context, cpe string) ([]CVE, error) {
 			if i >= 8 {
 				break
 			}
-			x.Refs = append(x.Refs, ref.URL)
+			x.Refs = aggiungiRif(x.Refs, ref.URL)
 		}
 		out = append(out, x)
 	}
@@ -613,11 +613,13 @@ func (c *cercatore) osv(ctx context.Context, d *pacchettoDistro) ([]CVE, error) 
 					}
 				}
 			}
+			// più record OSV dello stesso CVE (Ubuntu, Debian, il CVE stesso)
+			// portano spesso gli stessi riferimenti
 			for i, ref := range v.References {
 				if i >= 4 || len(x.Refs) >= 8 {
 					break
 				}
-				x.Refs = append(x.Refs, ref.URL)
+				x.Refs = aggiungiRif(x.Refs, ref.URL)
 			}
 			perID[id] = x
 		}
@@ -716,4 +718,14 @@ func punteggioCVSS3(v string) float64 {
 		return float64(n) / 100000
 	}
 	return (math.Floor(float64(n)/10000) + 1) / 10
+}
+
+// aggiungiRif: un riferimento, se non c'è già.
+func aggiungiRif(l []string, u string) []string {
+	for _, x := range l {
+		if x == u {
+			return l
+		}
+	}
+	return append(l, u)
 }
