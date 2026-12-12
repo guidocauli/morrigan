@@ -361,31 +361,31 @@ pacchetti_build() {
 	case $PM in
 	apt-get)
 		echo "golang-go git gcc"
-		[ "$g" = 1 ] && echo "pkg-config libgl1-mesa-dev xorg-dev libxkbcommon-dev"
+		[ "$g" = 1 ] && echo "pkg-config libgl1-mesa-dev xorg-dev libxkbcommon-dev libwayland-dev"
 		;;
 	dnf | yum)
 		echo "golang git gcc"
-		[ "$g" = 1 ] && echo "pkgconf-pkg-config libX11-devel libXcursor-devel libXrandr-devel libXinerama-devel mesa-libGL-devel libXi-devel libXxf86vm-devel libxkbcommon-devel"
+		[ "$g" = 1 ] && echo "pkgconf-pkg-config libX11-devel libXcursor-devel libXrandr-devel libXinerama-devel mesa-libGL-devel libXi-devel libXxf86vm-devel libxkbcommon-devel wayland-devel"
 		;;
 	pacman)
 		echo "go git gcc"
-		[ "$g" = 1 ] && echo "pkgconf libglvnd mesa libx11 libxcursor libxrandr libxinerama libxi libxxf86vm libxkbcommon"
+		[ "$g" = 1 ] && echo "pkgconf libglvnd mesa libx11 libxcursor libxrandr libxinerama libxi libxxf86vm libxkbcommon wayland"
 		;;
 	zypper)
 		echo "go git gcc"
-		[ "$g" = 1 ] && echo "pkg-config libX11-devel libXcursor-devel libXrandr-devel libXinerama-devel Mesa-libGL-devel libXi-devel libXxf86vm-devel libxkbcommon-devel"
+		[ "$g" = 1 ] && echo "pkg-config libX11-devel libXcursor-devel libXrandr-devel libXinerama-devel Mesa-libGL-devel libXi-devel libXxf86vm-devel libxkbcommon-devel wayland-devel"
 		;;
 	apk)
 		echo "go git gcc musl-dev"
-		[ "$g" = 1 ] && echo "pkgconf libx11-dev libxcursor-dev libxrandr-dev libxinerama-dev mesa-dev libxi-dev libxxf86vm-dev libxkbcommon-dev"
+		[ "$g" = 1 ] && echo "pkgconf libx11-dev libxcursor-dev libxrandr-dev libxinerama-dev mesa-dev libxi-dev libxxf86vm-dev libxkbcommon-dev wayland-dev"
 		;;
 	xbps-install)
 		echo "go git gcc"
-		[ "$g" = 1 ] && echo "pkg-config libX11-devel libXcursor-devel libXrandr-devel libXinerama-devel MesaLib-devel libXi-devel libXxf86vm-devel libxkbcommon-devel"
+		[ "$g" = 1 ] && echo "pkg-config libX11-devel libXcursor-devel libXrandr-devel libXinerama-devel MesaLib-devel libXi-devel libXxf86vm-devel libxkbcommon-devel wayland-devel"
 		;;
 	pkg)
 		echo "go git"
-		[ "$g" = 1 ] && echo "pkgconf xorgproto libX11 libXcursor libXrandr libXinerama libXi libXxf86vm mesa-libs libglvnd"
+		[ "$g" = 1 ] && echo "pkgconf xorgproto libX11 libXcursor libXrandr libXinerama libXi libXxf86vm mesa-libs libglvnd ?wayland"
 		;;
 	pkg_add) echo "go git" ;; # X11 e mesa sono nel sistema base (xbase, xshare)
 	pkgin)

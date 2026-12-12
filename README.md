@@ -50,9 +50,9 @@ finti, più un'installazione vera in una cartella temporanea).
 
 Per la GUI servono un compilatore C e le librerie di OpenGL e X11:
 
-    Debian/Ubuntu   apt install gcc libgl1-mesa-dev xorg-dev libxkbcommon-dev
-    RedHat/Fedora   dnf install gcc libX11-devel libXcursor-devel libXrandr-devel libXinerama-devel mesa-libGL-devel libXi-devel libXxf86vm-devel libxkbcommon-devel
-    Arch            pacman -S gcc libgl libx11 libxcursor libxrandr libxinerama libxi libxkbcommon
+    Debian/Ubuntu   apt install gcc libgl1-mesa-dev xorg-dev libxkbcommon-dev libwayland-dev
+    RedHat/Fedora   dnf install gcc libX11-devel libXcursor-devel libXrandr-devel libXinerama-devel mesa-libGL-devel libXi-devel libXxf86vm-devel libxkbcommon-devel wayland-devel
+    Arch            pacman -S gcc libgl libx11 libxcursor libxrandr libxinerama libxi libxkbcommon wayland
     FreeBSD         pkg install go gcc pkgconf xorgproto libX11 libXcursor libXrandr libXinerama libXi libXxf86vm mesa-libs
     OpenBSD         pkg_add go (X11 è nel sistema base)
     macOS           xcode-select --install
