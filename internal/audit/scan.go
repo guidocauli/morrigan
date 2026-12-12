@@ -25,8 +25,15 @@ type Options struct {
 	Privileged bool
 	Scheduled  bool
 	NoCVE      bool   // niente ricerca dei CVE (profili footprint e vuln)
-	Dir        string // cartella della configurazione di Core:WM
+	Dir        string // cartella della configurazione di Morrigan
 	Progress   func(percent float64, task string)
+	// OSINT: moduli scelti (vuoto: quelli del perimetro o della recipe),
+	// recipe che ha lanciato lo scan, conferma dei moduli attivi
+	Modules []string
+	Recipe  string
+	Active  bool
+	// Accessi: da quando leggere i log (zero: gli ultimi 7 giorni)
+	Since time.Time
 }
 
 // Run esegue lo scan e lo salva nello storico (anche se fallisce, tranne
@@ -113,8 +120,18 @@ func Run(ctx context.Context, o Options) (*Scan, error) {
 				}
 			}
 		}
+	case KindExternal, KindAccess:
+		s.Profile, s.Ports = "", ""
+		f := EseguiEsterno
+		if o.Kind == KindAccess {
+			f = EseguiAccessi
+		}
+		if f == nil {
+			return nil, i18n.Errorf("unknown scan type: %s (arp, ports, local, external, access)", o.Kind)
+		}
+		err = f(ctx, o, s)
 	default:
-		return nil, i18n.Errorf("unknown scan type: %s (arp, ports, local)", o.Kind)
+		return nil, i18n.Errorf("unknown scan type: %s (arp, ports, local, external, access)", o.Kind)
 	}
 	s.Finished = time.Now()
 	if err != nil {

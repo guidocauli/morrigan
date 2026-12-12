@@ -125,6 +125,12 @@ type Changes struct {
 	// NewCVEs: CVE aperti comparsi su una porta (nuovi bollettini o nuove
 	// versioni); NewNotes: note nuove dell'analisi delle porte
 	NewCVEs  []CVERef  `json:"new_cves,omitempty"`
+	// superficie esterna: nomi comparsi e spariti (nel perimetro), domini
+	// simili nuovi, violazioni nuove
+	NewNames      []string `json:"new_names,omitempty"`
+	GoneNames     []string `json:"gone_names,omitempty"`
+	NewLookalikes []string `json:"new_lookalikes,omitempty"`
+	NewBreaches   []string `json:"new_breaches,omitempty"`
 	NewNotes []NoteRef `json:"new_notes,omitempty"`
 }
 
@@ -158,7 +164,8 @@ type PortRef struct {
 // Empty dice se non è cambiato niente.
 func (c *Changes) Empty() bool {
 	return c == nil || len(c.NewDevices)+len(c.GoneDevices)+len(c.MovedIP)+len(c.NewHosts)+len(c.GoneHosts)+
-		len(c.OpenedPorts)+len(c.ClosedPorts)+len(c.NewFindings)+len(c.Resolved)+len(c.NewCVEs)+len(c.NewNotes) == 0
+		len(c.OpenedPorts)+len(c.ClosedPorts)+len(c.NewFindings)+len(c.Resolved)+len(c.NewCVEs)+len(c.NewNotes)+
+		len(c.NewNames)+len(c.GoneNames)+len(c.NewLookalikes)+len(c.NewBreaches) == 0
 }
 
 // Scan è uno scan salvato nello storico.
@@ -182,6 +189,9 @@ type Scan struct {
 	Suid       []string  `json:"suid,omitempty"`
 	// Packages: audit locale, i pacchetti dei programmi in ascolto con i CVE
 	Packages []Package `json:"packages,omitempty"`
+	// External e Access: gli scan OSINT (superficie esterna, accessi)
+	External *External `json:"external,omitempty"`
+	Access   *Access   `json:"access,omitempty"`
 	Changes  *Changes  `json:"changes,omitempty"`
 	// CVEChecked: quando si sono cercati i CVE dei servizi; CVEError: perché
 	// la ricerca non è riuscita (in tutto o in parte)
@@ -215,6 +225,9 @@ type Summary struct {
 	Critical  int `json:"critical"`
 	Warning   int `json:"warning"`
 	Changes   int `json:"changes"`
+	// OSINT: nomi trovati (superficie esterna), eventi letti (accessi)
+	Names  int `json:"names,omitempty"`
+	Events int `json:"events,omitempty"`
 }
 
 // Summarize riassume uno scan.
@@ -271,7 +284,14 @@ func (s *Scan) Summarize() Summary {
 	}
 	if c := s.Changes; c != nil {
 		r.Changes = len(c.NewDevices) + len(c.GoneDevices) + len(c.MovedIP) + len(c.NewHosts) + len(c.GoneHosts) +
-			len(c.OpenedPorts) + len(c.ClosedPorts) + len(c.NewFindings) + len(c.Resolved) + len(c.NewCVEs) + len(c.NewNotes)
+			len(c.OpenedPorts) + len(c.ClosedPorts) + len(c.NewFindings) + len(c.Resolved) + len(c.NewCVEs) + len(c.NewNotes) +
+			len(c.NewNames) + len(c.GoneNames) + len(c.NewLookalikes) + len(c.NewBreaches)
+	}
+	if s.External != nil {
+		r.Names = len(s.External.Names)
+	}
+	if s.Access != nil {
+		r.Events = len(s.Access.Events)
 	}
 	return r
 }
@@ -283,7 +303,7 @@ func DataDir() string { return paths.DataDir() }
 
 func scansDir() string { return filepath.Join(DataDir(), "scans") }
 
-var reID = regexp.MustCompile(`^[0-9]{8}-[0-9]{6}-[0-9]{3}-(arp|ports|local)$`)
+var reID = regexp.MustCompile(`^[0-9]{8}-[0-9]{6}-[0-9]{3}-(arp|ports|local|external|access)$`)
 
 // ValidID controlla un identificativo di scan (finisce in un nome di file).
 func ValidID(id string) bool { return reID.MatchString(id) }
@@ -518,28 +538,7 @@ func Compare(prev, cur *Scan) *Changes {
 		c.NewCVEs, c.NewNotes = cveENoteNuove(prev, cur)
 	case KindLocal:
 		c.NewCVEs = cvePacchettiNuovi(prev, cur)
-		chiave := func(f Finding) string { return f.Check + "|" + f.Subject }
-		prima := map[string]bool{}
-		for _, f := range prev.Findings {
-			if f.Severity != OK {
-				prima[chiave(f)] = true
-			}
-		}
-		ora := map[string]bool{}
-		for _, f := range cur.Findings {
-			if f.Severity == OK {
-				continue
-			}
-			ora[chiave(f)] = true
-			if !prima[chiave(f)] {
-				c.NewFindings = append(c.NewFindings, f)
-			}
-		}
-		for _, f := range prev.Findings {
-			if f.Severity != OK && !ora[chiave(f)] {
-				c.Resolved = append(c.Resolved, f)
-			}
-		}
+		confrontaRilievi(prev, cur, c)
 		// file SUID comparsi da allora
 		vecchi := map[string]bool{}
 		for _, p := range prev.Suid {
@@ -550,8 +549,141 @@ func Compare(prev, cur *Scan) *Changes {
 				c.NewFindings = append(c.NewFindings, Finding{Check: "suid_new", Severity: Warning, Subject: p, Args: []string{p}})
 			}
 		}
+	case KindExternal:
+		confrontaRilievi(prev, cur, c)
+		confrontaEsterno(prev.External, cur.External, c)
+	case KindAccess:
+		confrontaRilievi(prev, cur, c)
 	}
 	return c
+}
+
+// confrontaRilievi: i rilievi nuovi e quelli risolti (gli OK non contano).
+func confrontaRilievi(prev, cur *Scan, c *Changes) {
+	chiave := func(f Finding) string { return f.Check + "|" + f.Subject }
+	prima := map[string]bool{}
+	for _, f := range prev.Findings {
+		if f.Severity != OK {
+			prima[chiave(f)] = true
+		}
+	}
+	ora := map[string]bool{}
+	for _, f := range cur.Findings {
+		if f.Severity == OK {
+			continue
+		}
+		ora[chiave(f)] = true
+		if !prima[chiave(f)] {
+			c.NewFindings = append(c.NewFindings, f)
+		}
+	}
+	for _, f := range prev.Findings {
+		if f.Severity != OK && !ora[chiave(f)] {
+			c.Resolved = append(c.Resolved, f)
+		}
+	}
+}
+
+// confrontaEsterno: nomi del perimetro comparsi e spariti, porte esposte
+// aperte e chiuse, domini simili e violazioni nuove.
+func confrontaEsterno(prev, cur *External, c *Changes) {
+	if prev == nil || cur == nil {
+		return
+	}
+	// un modulo che questa volta non ha girato non dà differenze
+	girato := func(e *External, id string) bool {
+		for _, m := range e.Modules {
+			if m.ID == id && m.State == ModOK {
+				return true
+			}
+		}
+		return false
+	}
+	insieme := func(l []string) map[string]bool {
+		m := map[string]bool{}
+		for _, x := range l {
+			m[x] = true
+		}
+		return m
+	}
+	nomi := func(e *External) []string {
+		var l []string
+		for _, n := range e.Names {
+			if n.InPerimeter {
+				l = append(l, n.Name)
+			}
+		}
+		return l
+	}
+	if girato(prev, "subdomains") && girato(cur, "subdomains") {
+		p, o := insieme(nomi(prev)), insieme(nomi(cur))
+		for n := range o {
+			if !p[n] {
+				c.NewNames = append(c.NewNames, n)
+			}
+		}
+		for n := range p {
+			if !o[n] {
+				c.GoneNames = append(c.GoneNames, n)
+			}
+		}
+	}
+	if girato(prev, "exposure") && girato(cur, "exposure") {
+		porte := func(e *External) map[PortRef]bool {
+			m := map[PortRef]bool{}
+			for _, x := range e.Exposed {
+				for _, p := range x.Ports {
+					m[PortRef{Host: x.IP, Proto: "tcp", Port: p}] = true
+				}
+			}
+			return m
+		}
+		p, o := porte(prev), porte(cur)
+		ip := map[string]bool{}
+		for r := range o {
+			ip[r.Host] = true
+			if !p[r] {
+				c.OpenedPorts = append(c.OpenedPorts, r)
+			}
+		}
+		for r := range p {
+			if !o[r] && ip[r.Host] {
+				c.ClosedPorts = append(c.ClosedPorts, r)
+			}
+		}
+	}
+	if girato(prev, "lookalikes") && girato(cur, "lookalikes") {
+		p := map[string]bool{}
+		for _, l := range prev.Lookalikes {
+			p[l.Domain] = true
+		}
+		for _, l := range cur.Lookalikes {
+			if !p[l.Domain] {
+				c.NewLookalikes = append(c.NewLookalikes, l.Domain)
+			}
+		}
+	}
+	if girato(prev, "breaches") && girato(cur, "breaches") {
+		p := map[string]bool{}
+		for _, b := range prev.Breaches {
+			p[b.Name] = true
+		}
+		for _, b := range cur.Breaches {
+			if !p[b.Name] {
+				c.NewBreaches = append(c.NewBreaches, b.Name)
+			}
+		}
+	}
+	sort.Strings(c.NewNames)
+	sort.Strings(c.GoneNames)
+	sort.Strings(c.NewLookalikes)
+	sort.Strings(c.NewBreaches)
+	sort.Slice(c.OpenedPorts, func(i, j int) bool {
+		if c.OpenedPorts[i].Host != c.OpenedPorts[j].Host {
+			return c.OpenedPorts[i].Host < c.OpenedPorts[j].Host
+		}
+		return c.OpenedPorts[i].Port < c.OpenedPorts[j].Port
+	})
 }
 
 // --- dispositivi noti ------------------------------------------------------

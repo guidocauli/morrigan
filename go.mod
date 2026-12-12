@@ -7,6 +7,13 @@ require github.com/BurntSushi/toml v1.6.0
 require golang.org/x/sys v0.38.0
 
 require (
+	github.com/miekg/dns v1.1.62 // indirect
+	golang.org/x/mod v0.23.0 // indirect
+	golang.org/x/sync v0.11.0 // indirect
+	golang.org/x/tools v0.30.0 // indirect
+)
+
+require (
 	fyne.io/fyne/v2 v2.8.4
 	fyne.io/systray v1.12.3-0.20260810170012-af4e8e793ec4 // indirect
 	github.com/FyshOS/fancyfs v0.0.1 // indirect

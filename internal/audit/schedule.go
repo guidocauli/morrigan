@@ -85,7 +85,7 @@ func ValidateSchedule(s *Schedule) error {
 	case KindLocal:
 		s.Target = ""
 	default:
-		return i18n.Errorf("unknown scan type: %s (arp, ports, local)", s.Kind)
+		return i18n.Errorf("unknown scan type: %s (arp, ports, local, external, access)", s.Kind)
 	}
 	ok := false
 	for _, v := range Intervals {
@@ -188,15 +188,16 @@ func RunScheduled(ctx context.Context, dir, only string) (int, error) {
 		}
 		_ = saveSchedules(dir, l)
 		if err == nil && s.Notify && scan != nil {
-			notifyChanges(scan)
+			NotifyChanges(scan)
 		}
 	}
 	return n, nil
 }
 
-// notifyChanges: una notifica con i cambiamenti che contano (dispositivi
-// sconosciuti comparsi, porte aperte, problemi nuovi).
-func notifyChanges(s *Scan) {
+// NotifyChanges: una notifica con i cambiamenti che contano (dispositivi
+// sconosciuti comparsi, porte aperte, problemi nuovi, nomi e domini simili
+// nuovi, violazioni nuove).
+func NotifyChanges(s *Scan) {
 	c := s.Changes
 	if c.Empty() {
 		return
@@ -235,6 +236,16 @@ func notifyChanges(s *Scan) {
 				righe = append(righe, i18n.T("ui.mr_notif_cve", x.ID, fmt.Sprintf("%.1f", x.Score), x.Host, fmt.Sprintf("%d/%s", x.Port, x.Proto)))
 			}
 		}
+	}
+	for _, n := range c.NewNames {
+		righe = append(righe, i18n.T("ui.mr_notif_name", n))
+	}
+	for _, d := range c.NewLookalikes {
+		righe = append(righe, i18n.T("ui.mr_notif_lookalike", d))
+	}
+	for _, b := range c.NewBreaches {
+		critica = true
+		righe = append(righe, i18n.T("ui.mr_notif_breach", b))
 	}
 	for _, n := range c.NewNotes {
 		critica = critica || n.Note.Severity == Critical
