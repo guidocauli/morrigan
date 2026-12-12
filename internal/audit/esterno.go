@@ -197,7 +197,7 @@ type AccessEvent struct {
 	Lat     float64 `json:"lat,omitempty"`
 	Lon     float64 `json:"lon,omitempty"`
 	// KnownUser: l'utente esiste in FreeIPA (nil se non si sa)
-	KnownUser *bool `json:"known_user,omitempty"`
+	KnownUser *bool  `json:"known_user,omitempty"`
 	Source    string `json:"source"`
 }
 

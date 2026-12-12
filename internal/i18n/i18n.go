@@ -230,7 +230,11 @@ func adatta(text string, args []any) []any {
 		i = j
 	}
 	if out == nil {
-		return args
+		out = args
+	}
+	// argomenti in più di quanti il testo ne usa: si lasciano (niente %!(EXTRA))
+	if n < len(out) && strings.Contains(text, "%") {
+		out = out[:n]
 	}
 	return out
 }

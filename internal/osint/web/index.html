@@ -1,0 +1,198 @@
+<!DOCTYPE html>
+<!-- Morrigan — Guido Cauli — github.com/guidocauli/morrigan — Licenza GPL-3.0
+     L'interfaccia web (opzionale) di Morrigan: usa solo l'API locale. -->
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Morrigan</title>
+<style>
+:root { --fondo:#06080e; --superf:#0a1018; --pannello:#0f2a36; --linea:#1f3242; --testo:#d8f6ff; --dim:#7f97ab;
+        --accento:#19f0ff; --critico:#ff2bd6; --attenzione:#ffb020; --ok:#39ff88; }
+* { box-sizing: border-box; }
+body { margin:0; background:var(--fondo); color:var(--testo); font:13px/1.45 "CoreHack Mono", ui-monospace, "DejaVu Sans Mono", monospace; }
+header { display:flex; align-items:center; gap:18px; padding:14px 22px; border-bottom:1px solid var(--linea); }
+header h1 { margin:0; color:var(--critico); font-size:20px; letter-spacing:4px; }
+header .dim { color:var(--dim); font-size:11px; }
+nav { display:flex; gap:4px; margin-left:auto; }
+nav button, .bott { background:var(--pannello); color:var(--testo); border:0; padding:7px 12px; font:inherit; cursor:pointer; }
+nav button.on, .bott.prim { background:var(--accento); color:var(--fondo); }
+.bott:disabled { opacity:.4; cursor:default; }
+main { padding:18px 22px; }
+.riga { display:flex; gap:10px; align-items:center; flex-wrap:wrap; margin-bottom:12px; }
+select, input, textarea { background:var(--superf); color:var(--testo); border:1px solid var(--linea); padding:6px 8px; font:inherit; }
+textarea { width:100%; min-height:300px; }
+table { width:100%; border-collapse:collapse; }
+th { text-align:left; color:var(--dim); font-weight:normal; font-size:11px; letter-spacing:1px; border-bottom:1px solid var(--linea); padding:6px; }
+td { border-bottom:1px solid var(--superf); padding:6px; vertical-align:top; }
+tr:nth-child(even) td { background:rgba(216,246,255,.02); }
+.critical { color:var(--critico); } .warning { color:var(--attenzione); } .ok { color:var(--ok); } .info { color:var(--dim); }
+.fix { color:var(--dim); font-size:12px; }
+.barra { width:200px; height:6px; background:var(--linea); display:inline-block; vertical-align:middle; }
+.barra i { display:block; height:100%; background:var(--accento); }
+.errore { color:var(--critico); }
+a { color:var(--accento); }
+#accesso { max-width:520px; margin:12vh auto; }
+.vuoto { color:var(--dim); padding:20px 0; }
+</style>
+</head>
+<body>
+<div id="accesso" hidden>
+  <h1 style="color:var(--critico);letter-spacing:4px">MORRIGAN</h1>
+  <p class="dim" data-t="token_aiuto"></p>
+  <div class="riga"><input id="token" type="password" size="50" autocomplete="off"><button class="bott prim" id="entra" data-t="entra"></button></div>
+  <p class="errore" id="erroreAccesso"></p>
+</div>
+<div id="app" hidden>
+<header>
+  <h1>MORRIGAN</h1><span class="dim">Guido Cauli · github.com/guidocauli/morrigan</span>
+  <nav>
+    <button data-pag="rilievi" data-t="p_rilievi"></button>
+    <button data-pag="scan" data-t="p_scan"></button>
+    <button data-pag="perimetri" data-t="p_perimetri"></button>
+    <button data-pag="recipe" data-t="p_recipe"></button>
+    <button data-pag="corse" data-t="p_corse"></button>
+  </nav>
+</header>
+<main id="pagina"></main>
+</div>
+<script>
+"use strict";
+const it = navigator.language.startsWith("it");
+const T = {
+  token_aiuto: [ "Token dell'API: è nel file api-token della configurazione di Morrigan.", "API token: it is in the api-token file of the Morrigan configuration." ],
+  entra: [ "Entra", "Enter" ], p_rilievi: [ "Rilievi", "Findings" ], p_scan: [ "Scan", "Scans" ], p_perimetri: [ "Perimetri", "Perimeters" ],
+  p_recipe: [ "Recipe", "Recipes" ], p_corse: [ "Esecuzioni", "Runs" ], tutte: [ "Tutte le gravità", "All severities" ],
+  gravi: [ "Critici e attenzione", "Critical and warning" ], tipo: [ "Tipo", "Kind" ], tutti: [ "Tutti", "All" ],
+  quando: [ "QUANDO", "WHEN" ], bersaglio: [ "BERSAGLIO", "TARGET" ], rilievo: [ "RILIEVO", "FINDING" ], gravita: [ "GRAVITÀ", "SEVERITY" ],
+  riepilogo: [ "RIEPILOGO", "SUMMARY" ], report: [ "Report", "Report" ], nessuno: [ "Niente da mostrare.", "Nothing to show." ],
+  salva: [ "Salva", "Save" ], elimina: [ "Elimina", "Delete" ], nuovo: [ "Nuovo", "New" ], avvia: [ "Avvia", "Run" ],
+  annulla: [ "Annulla", "Cancel" ], stato: [ "STATO", "STATE" ], aggiorna: [ "Aggiorna", "Refresh" ],
+  conferma_elimina: [ "Eliminare %s?", "Delete %s?" ], perimetro_per: [ "perimetro", "perimeter" ],
+  critical: [ "CRITICO", "CRITICAL" ], warning: [ "ATTENZIONE", "WARNING" ], info: [ "INFO", "INFO" ], ok: [ "OK", "OK" ],
+  salvato: [ "Salvato.", "Saved." ], scegli_perimetro: [ "Scegli il perimetro", "Choose the perimeter" ],
+};
+const t = (k, ...a) => { let s = (T[k] || [k, k])[it ? 0 : 1]; for (const x of a) s = s.replace("%s", x); return s; };
+document.querySelectorAll("[data-t]").forEach(e => e.textContent = t(e.dataset.t));
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+let token = sessionStorage.getItem("morrigan-token") || "";
+
+async function api(metodo, percorso, corpo) {
+  const h = { "Authorization": "Bearer " + token };
+  if (corpo !== undefined) h["Content-Type"] = "application/json";
+  const r = await fetch(percorso, { method: metodo, headers: h, body: corpo === undefined ? undefined : JSON.stringify(corpo) });
+  if (r.status === 401) { mostraAccesso(); throw new Error("401"); }
+  if (r.status === 204 || r.status === 202 && metodo === "DELETE") return null;
+  const d = await r.json();
+  if (!r.ok) throw new Error(d.error || r.status);
+  return d;
+}
+
+function mostraAccesso() { document.getElementById("app").hidden = true; document.getElementById("accesso").hidden = false; }
+document.getElementById("entra").onclick = async () => {
+  token = document.getElementById("token").value.trim();
+  try { await api("GET", "/v1/keys"); sessionStorage.setItem("morrigan-token", token); avvio(); }
+  catch (e) { document.getElementById("erroreAccesso").textContent = e.message; }
+};
+
+const P = document.getElementById("pagina");
+let pagina = "rilievi", giro = null;
+document.querySelectorAll("nav button").forEach(b => b.onclick = () => vai(b.dataset.pag));
+function vai(p) {
+  pagina = p; clearInterval(giro); giro = null;
+  document.querySelectorAll("nav button").forEach(b => b.classList.toggle("on", b.dataset.pag === p));
+  ({ rilievi, scan, perimetri, recipe, corse })[p]();
+}
+const data = s => s ? new Date(s).toLocaleString(it ? "it-IT" : "en-GB", { dateStyle: "short", timeStyle: "short" }) : "";
+
+async function rilievi() {
+  P.innerHTML = `<div class="riga"><select id="g"><option value="critical,warning">${t("gravi")}</option><option value="">${t("tutte")}</option></select>
+    <select id="k"><option value="">${t("tutti")}</option><option>external</option><option>access</option><option>ports</option><option>local</option></select></div><div id="l"></div>`;
+  const carica = async () => {
+    const q = new URLSearchParams({ severity: g.value, kind: k.value });
+    const l = await api("GET", "/v1/findings?" + q);
+    document.getElementById("l").innerHTML = !l.length ? `<p class="vuoto">${t("nessuno")}</p>` :
+      `<table><tr><th>${t("gravita")}</th><th>${t("rilievo")}</th><th>${t("bersaglio")}</th><th>${t("quando")}</th></tr>` +
+      l.map(x => `<tr><td class="${x.severity}">${t(x.severity)}</td><td>${esc(x.text)}${x.fix ? `<div class="fix">→ ${esc(x.fix)}</div>` : ""}</td>
+        <td>${esc(x.kind)} · ${esc(x.target)}</td><td>${data(x.time)}</td></tr>`).join("") + "</table>";
+  };
+  const g = document.getElementById("g"), k = document.getElementById("k");
+  g.onchange = k.onchange = carica;
+  await carica();
+}
+
+async function scan() {
+  const l = await api("GET", "/v1/scans");
+  l.reverse();
+  P.innerHTML = !l.length ? `<p class="vuoto">${t("nessuno")}</p>` :
+    `<table><tr><th>${t("quando")}</th><th>${t("tipo")}</th><th>${t("bersaglio")}</th><th>${t("riepilogo")}</th><th></th></tr>` +
+    l.map(s => `<tr><td>${data(s.started)}</td><td>${esc(s.kind)}</td><td>${esc(s.target)}</td>
+      <td class="${s.error ? "errore" : s.critical ? "critical" : s.warning ? "warning" : "info"}">${esc(s.error || `critical ${s.critical} · warning ${s.warning} · changes ${s.changes}`)}</td>
+      <td><a href="#" data-id="${esc(s.id)}">${t("report")}</a></td></tr>`).join("") + "</table>";
+  P.querySelectorAll("a[data-id]").forEach(a => a.onclick = async e => {
+    e.preventDefault();
+    const r = await fetch(`/v1/scans/${a.dataset.id}/report`, { headers: { "Authorization": "Bearer " + token } });
+    const w = window.open("", "_blank");
+    w.document.write(await r.text()); w.document.close();
+  });
+}
+
+async function editor(tipo, elenco, nomeDi, nuovo) {
+  const l = await elenco();
+  P.innerHTML = `<div class="riga"><select id="s"><option value="">${t("nuovo")}</option>${l.map(x => `<option>${esc(nomeDi(x))}</option>`).join("")}</select>
+    <button class="bott prim" id="salva">${t("salva")}</button><button class="bott" id="elimina">${t("elimina")}</button><span id="esito"></span></div>
+    <textarea id="testo" spellcheck="false"></textarea>`;
+  const s = document.getElementById("s"), testo = document.getElementById("testo"), esito = document.getElementById("esito");
+  const mostra = () => { const x = l.find(y => nomeDi(y) === s.value); testo.value = JSON.stringify(x || nuovo, null, 2); };
+  s.onchange = mostra; mostra();
+  document.getElementById("salva").onclick = async () => {
+    try { const d = JSON.parse(testo.value); await api("PUT", `/v1/${tipo}/${encodeURIComponent(d.name)}`, d); esito.className = "ok"; esito.textContent = t("salvato"); }
+    catch (e) { esito.className = "errore"; esito.textContent = e.message; }
+  };
+  document.getElementById("elimina").onclick = async () => {
+    if (!s.value || !confirm(t("conferma_elimina", s.value))) return;
+    try { await api("DELETE", `/v1/${tipo}/${encodeURIComponent(s.value)}`); vai(pagina); } catch (e) { esito.className = "errore"; esito.textContent = e.message; }
+  };
+}
+const perimetri = () => editor("perimeters", () => api("GET", "/v1/perimeters"), p => p.name,
+  { name: "nuovo", domains: ["example.it"], networks: [], asns: [], exclude: [], expected_cas: [] });
+
+async function recipe() {
+  const [r, per] = await Promise.all([api("GET", "/v1/recipes"), api("GET", "/v1/perimeters")]);
+  P.innerHTML = `<div class="riga"><select id="per"><option value="">${t("scegli_perimetro")}</option>${per.map(p => `<option>${esc(p.name)}</option>`).join("")}</select></div>
+    <table><tr><th>RECIPE</th><th>${t("tipo")}</th><th>${t("perimetro_per").toUpperCase()}</th><th></th></tr>` +
+    r.recipes.map(x => `<tr><td>${esc(x.name)}${x.builtin ? ' <span class="info">·</span>' : ""}</td><td>${esc(x.kind)}</td><td>${esc(x.perimeter || "")}</td>
+      <td><button class="bott" data-r="${esc(x.name)}">${t("avvia")}</button></td></tr>`).join("") + "</table>";
+  P.querySelectorAll("button[data-r]").forEach(b => b.onclick = async () => {
+    try { await api("POST", "/v1/runs", { recipe: b.dataset.r, perimeter: document.getElementById("per").value }); vai("corse"); }
+    catch (e) { alert(e.message); }
+  });
+}
+
+async function corse() {
+  const disegna = async () => {
+    const l = await api("GET", "/v1/runs");
+    P.innerHTML = !l.length ? `<p class="vuoto">${t("nessuno")}</p>` :
+      `<table><tr><th>${t("quando")}</th><th>${t("tipo")}</th><th>${t("bersaglio")}</th><th>${t("stato")}</th><th></th></tr>` +
+      l.map(c => `<tr><td>${data(c.started)}</td><td>${esc(c.recipe || c.kind)}</td><td>${esc(c.target)}</td>
+        <td>${c.state === "running" ? `<span class="barra"><i style="width:${Math.round(c.percent)}%"></i></span> ${esc(c.task)}`
+          : `<span class="${c.state === "done" ? "ok" : "errore"}">${esc(c.state)} ${esc(c.error || "")}</span>`}</td>
+        <td>${c.state === "running" ? `<button class="bott" data-c="${c.id}">${t("annulla")}</button>` : ""}</td></tr>`).join("") + "</table>";
+    P.querySelectorAll("button[data-c]").forEach(b => b.onclick = () => api("DELETE", "/v1/runs/" + b.dataset.c));
+    // si ridisegna solo mentre qualcosa è in corso
+    const inCorso = l.some(c => c.state === "running");
+    if (inCorso && !giro) giro = setInterval(disegna, 1500);
+    if (!inCorso && giro) { clearInterval(giro); giro = null; }
+  };
+  await disegna();
+}
+
+async function avvio() {
+  document.getElementById("accesso").hidden = true;
+  document.getElementById("app").hidden = false;
+  vai("rilievi");
+}
+api("GET", "/v1/keys").then(avvio).catch(() => mostraAccesso());
+</script>
+</body>
+</html>

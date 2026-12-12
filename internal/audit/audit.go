@@ -124,14 +124,14 @@ type Changes struct {
 	Resolved    []Finding `json:"resolved,omitempty"`
 	// NewCVEs: CVE aperti comparsi su una porta (nuovi bollettini o nuove
 	// versioni); NewNotes: note nuove dell'analisi delle porte
-	NewCVEs  []CVERef  `json:"new_cves,omitempty"`
+	NewCVEs []CVERef `json:"new_cves,omitempty"`
 	// superficie esterna: nomi comparsi e spariti (nel perimetro), domini
 	// simili nuovi, violazioni nuove
-	NewNames      []string `json:"new_names,omitempty"`
-	GoneNames     []string `json:"gone_names,omitempty"`
-	NewLookalikes []string `json:"new_lookalikes,omitempty"`
-	NewBreaches   []string `json:"new_breaches,omitempty"`
-	NewNotes []NoteRef `json:"new_notes,omitempty"`
+	NewNames      []string  `json:"new_names,omitempty"`
+	GoneNames     []string  `json:"gone_names,omitempty"`
+	NewLookalikes []string  `json:"new_lookalikes,omitempty"`
+	NewBreaches   []string  `json:"new_breaches,omitempty"`
+	NewNotes      []NoteRef `json:"new_notes,omitempty"`
 }
 
 // CVERef: un CVE su una porta di un host, per il confronto e le notifiche.

@@ -7,11 +7,11 @@ package osint
 
 import (
 	"context"
-	"io"
-	"log"
 	"crypto/x509"
 	"encoding/json"
 	"fmt"
+	"io"
+	"log"
 	"net"
 	"net/http"
 	"net/http/httptest"
@@ -176,26 +176,26 @@ func prepara(t *testing.T) *ambiente {
 	t.Cleanup(func() { RadiciTLS = nil; PorteHTTPS = []int{443}; PortaHTTP = 80 })
 
 	ris := risolutoreFinto{
-		"example.it NS":                     {rr: []string{"example.it. 300 IN NS ns1.example.it."}},
-		"example.it MX":                     {rr: []string{"example.it. 300 IN MX 10 mx.example.it."}},
-		"example.it TXT":                    {rr: []string{`example.it. 300 IN TXT "v=spf1 include:spf.a.test include:spf.b.test ~all"`}},
-		"example.it A":                      {rr: []string{"example.it. 300 IN A 192.0.2.10"}},
-		"spf.a.test TXT":                    {rr: []string{`spf.a.test. 300 IN TXT "v=spf1 a mx include:spf.c.test -all"`}},
-		"spf.b.test TXT":                    {rr: []string{`spf.b.test. 300 IN TXT "v=spf1 a mx ptr exists:x.test -all"`}},
-		"spf.c.test TXT":                    {rr: []string{`spf.c.test. 300 IN TXT "v=spf1 a mx a:z.test mx:z.test -all"`}},
-		"_dmarc.example.it TXT":             {rr: []string{`_dmarc.example.it. 300 IN TXT "v=DMARC1; p=none"`}},
+		"example.it NS":                       {rr: []string{"example.it. 300 IN NS ns1.example.it."}},
+		"example.it MX":                       {rr: []string{"example.it. 300 IN MX 10 mx.example.it."}},
+		"example.it TXT":                      {rr: []string{`example.it. 300 IN TXT "v=spf1 include:spf.a.test include:spf.b.test ~all"`}},
+		"example.it A":                        {rr: []string{"example.it. 300 IN A 192.0.2.10"}},
+		"spf.a.test TXT":                      {rr: []string{`spf.a.test. 300 IN TXT "v=spf1 a mx include:spf.c.test -all"`}},
+		"spf.b.test TXT":                      {rr: []string{`spf.b.test. 300 IN TXT "v=spf1 a mx ptr exists:x.test -all"`}},
+		"spf.c.test TXT":                      {rr: []string{`spf.c.test. 300 IN TXT "v=spf1 a mx a:z.test mx:z.test -all"`}},
+		"_dmarc.example.it TXT":               {rr: []string{`_dmarc.example.it. 300 IN TXT "v=DMARC1; p=none"`}},
 		"selector1._domainkey.example.it TXT": {rr: []string{`selector1._domainkey.example.it. 300 IN TXT "v=DKIM1; k=rsa; p=MIIB"`}},
-		"ns1.example.it A":                  {rr: []string{"ns1.example.it. 300 IN A 192.0.2.53"}},
-		"mx.example.it A":                   {rr: []string{"mx.example.it. 300 IN A 192.0.2.25"}},
-		"25.2.0.192.zen.spamhaus.org A":     {rr: []string{"25.2.0.192.zen.spamhaus.org. 60 IN A 127.0.0.2"}},
-		"25.2.0.192.bl.spamcop.net A":       {rr: []string{"25.2.0.192.bl.spamcop.net. 60 IN A 127.255.255.254"}},
-		"www.example.it A":                  {rr: []string{"www.example.it. 300 IN A 192.0.2.10"}},
-		"api.example.it A":                  {rr: []string{"api.example.it. 300 IN A 192.0.2.20"}},
-		"cdn.example.it A":                  {rr: []string{"cdn.example.it. 300 IN CNAME gone.cdn-vendor.test."}, nx: true},
-		"shop.example.it A":                 {rr: []string{"shop.example.it. 300 IN A 203.0.113.5"}},
-		"intranet.example.it A":             {rr: []string{"intranet.example.it. 300 IN A 10.0.0.5"}},
-		"secure.example.it A":               {rr: []string{"secure.example.it. 300 IN A 127.0.0.1"}},
-		"partner.other.org A":               {rr: []string{"partner.other.org. 300 IN A 203.0.113.9"}},
+		"ns1.example.it A":                    {rr: []string{"ns1.example.it. 300 IN A 192.0.2.53"}},
+		"mx.example.it A":                     {rr: []string{"mx.example.it. 300 IN A 192.0.2.25"}},
+		"25.2.0.192.zen.spamhaus.org A":       {rr: []string{"25.2.0.192.zen.spamhaus.org. 60 IN A 127.0.0.2"}},
+		"25.2.0.192.bl.spamcop.net A":         {rr: []string{"25.2.0.192.bl.spamcop.net. 60 IN A 127.255.255.254"}},
+		"www.example.it A":                    {rr: []string{"www.example.it. 300 IN A 192.0.2.10"}},
+		"api.example.it A":                    {rr: []string{"api.example.it. 300 IN A 192.0.2.20"}},
+		"cdn.example.it A":                    {rr: []string{"cdn.example.it. 300 IN CNAME gone.cdn-vendor.test."}, nx: true},
+		"shop.example.it A":                   {rr: []string{"shop.example.it. 300 IN A 203.0.113.5"}},
+		"intranet.example.it A":               {rr: []string{"intranet.example.it. 300 IN A 10.0.0.5"}},
+		"secure.example.it A":                 {rr: []string{"secure.example.it. 300 IN A 127.0.0.1"}},
+		"partner.other.org A":                 {rr: []string{"partner.other.org. 300 IN A 203.0.113.9"}},
 	}
 	RisolutoreDefault = ris
 	t.Cleanup(func() { RisolutoreDefault = nil })

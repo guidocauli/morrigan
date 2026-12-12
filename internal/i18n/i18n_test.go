@@ -61,4 +61,7 @@ func TestAdatta(t *testing.T) {
 	if g := fmt.Sprintf("%s e %d · %.1f%%", adatta("%s e %d · %.1f%%", []any{3, 4, 2.5})...); g != "3 e 4 · 2.5%" {
 		t.Fatal(g)
 	}
+	if g := fmt.Sprintf("solo %s", adatta("solo %s", []any{"uno", "due"})...); g != "solo uno" {
+		t.Fatal(g)
+	}
 }

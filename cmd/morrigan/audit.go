@@ -19,6 +19,7 @@ import (
 
 	"github.com/guidocauli/morrigan/internal/audit"
 	"github.com/guidocauli/morrigan/internal/i18n"
+	"github.com/guidocauli/morrigan/internal/osint"
 	"github.com/guidocauli/morrigan/internal/paths"
 )
 
@@ -30,6 +31,7 @@ func cmdAudit(dir string, args []string) error {
 		case "help", "-h", "--help":
 			fmt.Println(i18n.Sprintf("Morrigan %s — Guido Cauli <guido.cauli@gmail.com>", version))
 			fmt.Println(i18n.T("cli.form", auditForm))
+			fmt.Println(i18n.T("cli.form", osintForm))
 			return nil
 		}
 	}
@@ -229,6 +231,14 @@ func cmdAudit(dir string, args []string) error {
 		if err != nil {
 			return err
 		}
+		// le recipe con una cadenza (solo nel giro completo)
+		if id == "" {
+			k, err := osint.RunScheduledRecipes(ctx, dir)
+			n += k
+			if err != nil {
+				return err
+			}
+		}
 		if jsonOut {
 			return printJSON(map[string]int{"run": n})
 		}
@@ -332,6 +342,10 @@ func auditSintesi(s audit.Summary) string {
 		return i18n.Sprintf("%d devices, %d changes", s.Devices, s.Changes)
 	case audit.KindPorts:
 		return i18n.Sprintf("%d hosts up, %d open ports, %d changes", s.Hosts, s.OpenPorts, s.Changes)
+	case audit.KindExternal:
+		return i18n.Sprintf("%d names, %d critical, %d warnings, %d changes", s.Names, s.Critical, s.Warning, s.Changes)
+	case audit.KindAccess:
+		return i18n.Sprintf("%d events, %d critical, %d warnings, %d changes", s.Events, s.Critical, s.Warning, s.Changes)
 	}
 	return i18n.Sprintf("%d critical, %d warnings, %d changes", s.Critical, s.Warning, s.Changes)
 }

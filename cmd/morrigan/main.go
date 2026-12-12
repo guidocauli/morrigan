@@ -84,6 +84,9 @@ func run(dir string, args []string) error {
 		case "timer":
 			return cmdTimer(args[1:])
 		}
+		if comandiOSINT[args[0]] {
+			return cmdOSINT(dir, args)
+		}
 	}
 	return cmdAudit(dir, args)
 }
@@ -140,3 +143,6 @@ func cmdTimer(args []string) error {
 	}
 	return nil
 }
+
+// printJSONRiga: un oggetto JSON su una riga (eventi di --follow).
+func printJSONRiga(v any) error { return json.NewEncoder(os.Stdout).Encode(v) }

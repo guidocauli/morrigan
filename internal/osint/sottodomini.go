@@ -23,10 +23,10 @@ import (
 
 // un certificato, comune alle due fonti
 type certificato struct {
-	nomi     []string
+	nomi      []string
 	emittente string
-	scadenza time.Time
-	revocato bool
+	scadenza  time.Time
+	revocato  bool
 }
 
 func moduloSottodomini(ctx context.Context, e *Esecuzione) (int, error) {

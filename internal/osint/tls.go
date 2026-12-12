@@ -209,7 +209,7 @@ func clientVerso(ip string, porta int, conTLS bool, host string) *http.Client {
 	if conTLS {
 		tr.TLSClientConfig = &tls.Config{ServerName: host, InsecureSkipVerify: true} // #nosec G402: verifica in controllaTLS
 	}
-	return &http.Client{Transport: tr, Timeout: 2*AttesaConnessione,
+	return &http.Client{Transport: tr, Timeout: 2 * AttesaConnessione,
 		CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}
 }
 
