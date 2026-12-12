@@ -23,7 +23,7 @@ import (
 	"github.com/guidocauli/morrigan/internal/i18n"
 )
 
-const auditForm = "networks|tools | arp [NETWORK] | scan TARGET... [--profile discovery|quick|full|footprint|vuln] [--ports P] [--no-cve] | local | [--priv] [--follow] | cve ID [--refresh] [--follow] | cve-key [KEY|--remove] | history | show ID | delete ID | report ID [--html|--json-report] [-o FILE] | known [MAC NAME|--remove MAC] | schedules | schedule-add KIND TARGET --every MIN [--profile P] [--ports P] [--no-notify] | schedule-set ID enabled|notify true|false | schedule-del ID | run-scheduled [ID]"
+const auditForm = "networks|tools | arp [NETWORK] | scan TARGET... [--profile discovery|quick|full|footprint|vuln] [--ports P] [--no-cve] | local | [--priv] [--follow] | cve ID [--refresh] [--follow] | cve-key [KEY|--remove] | history | show ID | delete ID | report ID [--html|--json-report] [-o FILE] | known [MAC NAME|--remove MAC] | schedules | schedule-add KIND TARGET --every MIN [--profile P] [--ports P] [--no-notify] | schedule-set ID enabled|notify true|false | schedule-del ID | run-scheduled [ID] | timer [status|install|remove]"
 
 func cmdAudit(dir string, args []string) error {
 	if len(args) > 0 {

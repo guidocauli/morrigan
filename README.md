@@ -32,6 +32,17 @@ Al primo avvio su Linux e BSD Morrigan copia storico e configurazione di
 Core:WM (`~/.local/state/corewm/morrigan`, `~/.config/corewm/morrigan`),
 senza toccare gli originali.
 
+## Scan programmati
+
+    morrigan timer install      installa il timer del sistema (ogni 5 minuti)
+    morrigan timer remove       lo rimuove
+    morrigan timer              stato
+
+Il timer avvia `morrigan run-scheduled`, che esegue gli scan scaduti. Usa
+il timer di systemd dell'utente su Linux, la crontab dell'utente su BSD (e
+su Linux senza systemd), un LaunchAgent su macOS e l'Utilità di
+pianificazione su Windows (con `morrigan-gui.exe`, che non apre una console).
+
 ## Sistemi
 
 Morrigan gira su Linux, FreeBSD, OpenBSD, NetBSD, macOS e Windows (amd64 e

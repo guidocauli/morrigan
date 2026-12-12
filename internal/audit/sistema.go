@@ -58,8 +58,8 @@ func tabellaARP(ctx context.Context, iface string, rete *net.IPNet) ([]Device, s
 }
 
 var (
-	reIPv4 = regexp.MustCompile(`\b(\d{1,3}(?:\.\d{1,3}){3})\b`)
-	reMACTabella  = regexp.MustCompile(`(?i)\b([0-9a-f]{1,2}(?:[:-][0-9a-f]{1,2}){5})\b`)
+	reIPv4       = regexp.MustCompile(`\b(\d{1,3}(?:\.\d{1,3}){3})\b`)
+	reMACTabella = regexp.MustCompile(`(?i)\b([0-9a-f]{1,2}(?:[:-][0-9a-f]{1,2}){5})\b`)
 )
 
 // ParseArpTable legge "arp -an" (BSD, macOS) e "arp -a" (Windows): in ogni
@@ -492,7 +492,15 @@ $id = '{1AC14E77-02E7-4E5D-B744-2EB1AE5198B7}\WindowsPowerShell\v1.0\powershell.
 		if critica {
 			urg = "critical"
 		}
-		_ = exec.Command("notify-send", "-a", "Morrigan", "-u", urg, "-i", "security-high", titolo, testo).Run()
+		c := exec.Command("notify-send", "-a", "Morrigan", "-u", urg, "-i", "security-high", titolo, testo)
+		// da cron manca l'indirizzo del bus di sessione: quello standard di
+		// systemd-logind, se c'è
+		if os.Getenv("DBUS_SESSION_BUS_ADDRESS") == "" {
+			if bus := fmt.Sprintf("/run/user/%d/bus", os.Getuid()); fileEsiste(bus) {
+				c.Env = append(os.Environ(), "DBUS_SESSION_BUS_ADDRESS=unix:path="+bus)
+			}
+		}
+		_ = c.Run()
 	}
 }
 
@@ -562,4 +570,9 @@ func Strumenti() map[string]bool {
 		m["privileges"] = false
 	}
 	return m
+}
+
+func fileEsiste(p string) bool {
+	_, err := os.Stat(p)
+	return err == nil
 }

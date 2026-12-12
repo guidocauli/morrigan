@@ -18,6 +18,7 @@ import (
 
 	"github.com/guidocauli/morrigan/internal/i18n"
 	"github.com/guidocauli/morrigan/internal/paths"
+	"github.com/guidocauli/morrigan/internal/timer"
 )
 
 // version: impostata al build (-ldflags "-X main.version=…")
@@ -80,6 +81,8 @@ func run(dir string, args []string) error {
 			return printJSON(map[string]string{"config": dir, "data": paths.DataDir(), "cache": paths.CacheDir(), "reports": cartellaReport()})
 		case "gui":
 			return avviaGUI(args[1:])
+		case "timer":
+			return cmdTimer(args[1:])
 		}
 	}
 	return cmdAudit(dir, args)
@@ -105,4 +108,35 @@ func avviaGUI(args []string) error {
 func fileEsiste(p string) bool {
 	st, err := os.Stat(p)
 	return err == nil && !st.IsDir()
+}
+
+// cmdTimer: timer [install|remove], il timer di sistema degli scan programmati.
+func cmdTimer(args []string) error {
+	var st timer.Stato
+	var err error
+	switch {
+	case len(args) == 0 || args[0] == "status":
+		st = timer.Leggi()
+	case args[0] == "install":
+		st, err = timer.Installa()
+	case args[0] == "remove":
+		st, err = timer.Rimuovi()
+	default:
+		return i18n.E("cli.form", "timer [status|install|remove]")
+	}
+	if err != nil {
+		return err
+	}
+	if jsonOut {
+		return printJSON(st)
+	}
+	stato := i18n.Msg("not installed")
+	if st.Installed {
+		stato = i18n.Sprintf("every %d minutes", timer.Minuti)
+	}
+	fmt.Printf("%s: %s\n", st.Mechanism, stato)
+	if st.Path != "" {
+		fmt.Println(st.Path)
+	}
+	return nil
 }
