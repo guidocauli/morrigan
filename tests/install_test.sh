@@ -75,6 +75,12 @@ chmod +x "$FINTI/_finto"
 for n in apt-get apt-cache dpkg-query dnf yum rpm pacman pkg pkg_info pkg_add brew xcode-select; do
 	ln -s _finto "$FINTI/$n"
 done
+# sudo e doas finti: eseguono il comando con il PATH dei finti (il sudo vero
+# lo azzererebbe e chiamerebbe il gestore di pacchetti vero)
+for n in sudo doas; do
+	printf '#!/bin/sh\nexec "$@"\n' >"$FINTI/$n"
+	chmod +x "$FINTI/$n"
+done
 
 # go finto e vecchio (per la prova dell'installazione di Go)
 mkdir -p "$T/govecchio"
@@ -183,13 +189,16 @@ contiene "$T/u" "https://go.dev/dl/go1.25.0.linux-" "Go vecchio: scarica la vers
 # --- compilazione e installazione vere --------------------------------------------------------
 if [ "$COSTRUISCI" = 1 ]; then
 	P=$T/prefisso
-	HOME=$T/casa sh "$INST" --yes --lang en --no-deps --prefix "$P" --timer >"$T/u" 2>&1
+	# la cache dei moduli di Go già presente: niente scaricamenti e niente
+	# file in sola lettura nella cartella temporanea
+	GOMODCACHE=$(go env GOMODCACHE) GOCACHE=$(go env GOCACHE) HOME=$T/casa \
+		sh "$INST" --yes --lang en --no-deps --prefix "$P" --timer >"$T/u" 2>&1
 	s=$?
 	if [ "$s" = 0 ]; then passa "installazione: uscita 0"; else fallisce "installazione: uscita $s" "$(cat "$T/u")"; fi
-	for f in bin/morrigan bin/morrigan-gui share/applications/morrigan.desktop share/icons/hicolor/scalable/apps/morrigan.svg; do
+	for f in bin/morrigan bin/morrigan-gui share/applications/io.github.guidocauli.morrigan.desktop share/icons/hicolor/scalable/apps/morrigan.svg; do
 		if [ -e "$P/$f" ]; then passa "installato $f"; else fallisce "installato $f" "$(cat "$T/u")"; fi
 	done
-	contiene "$P/share/applications/morrigan.desktop" "Exec=$P/bin/morrigan-gui" ".desktop: Exec con il percorso installato"
+	contiene "$P/share/applications/io.github.guidocauli.morrigan.desktop" "Exec=$P/bin/morrigan-gui" ".desktop: Exec con il percorso installato"
 	"$P/bin/morrigan" version >"$T/v" 2>&1
 	contiene "$T/v" "morrigan " "il binario installato parte"
 	if [ "$(id -u)" = 0 ]; then
@@ -198,7 +207,7 @@ if [ "$COSTRUISCI" = 1 ]; then
 		contiene "$T/u" "timer install" "--timer: installa il timer"
 	fi
 	HOME=$T/casa sh "$INST" --yes --lang en --prefix "$P" --uninstall >"$T/u" 2>&1
-	for f in bin/morrigan bin/morrigan-gui share/applications/morrigan.desktop; do
+	for f in bin/morrigan bin/morrigan-gui share/applications/io.github.guidocauli.morrigan.desktop; do
 		if [ -e "$P/$f" ]; then fallisce "disinstallato $f" "$(cat "$T/u")"; else passa "disinstallato $f"; fi
 	done
 	contiene "$T/u" "Morrigan removed" "disinstallazione: messaggio"

@@ -322,7 +322,7 @@ disinstalla() {
 	if [ "$(id -u)" != 0 ] && [ -x "$PREFIX/bin/morrigan" ]; then
 		esegui "$PREFIX/bin/morrigan" timer remove || true
 	fi
-	for f in bin/morrigan bin/morrigan-gui share/applications/morrigan.desktop share/icons/hicolor/scalable/apps/morrigan.svg; do
+	for f in bin/morrigan bin/morrigan-gui share/applications/io.github.guidocauli.morrigan.desktop share/applications/morrigan.desktop share/icons/hicolor/scalable/apps/morrigan.svg; do
 		[ -e "$PREFIX/$f" ] && in_prefisso rm -f "$PREFIX/$f"
 	done
 	if [ "$GOOS" = darwin ]; then
@@ -650,8 +650,9 @@ if [ "$GUI" = 1 ]; then
 	if [ "$GOOS" = darwin ]; then
 		# un pacchetto .app minimo che lancia morrigan-gui
 		if [ "$UTENTE" = 1 ] || [ ! -w /Applications ]; then app=$HOME/Applications/Morrigan.app; else app=/Applications/Morrigan.app; fi
-		esegui mkdir -p "$app/Contents/MacOS"
+		esegui mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources"
 		esegui install -m 755 "$OUT/morrigan-gui" "$app/Contents/MacOS/morrigan-gui"
+		esegui install -m 644 "$SRC/packaging/morrigan.icns" "$app/Contents/Resources/morrigan.icns"
 		if [ "$PROVA" = 0 ]; then
 			cat >"$app/Contents/Info.plist" <<EOF
 <?xml version="1.0" encoding="UTF-8"?>
@@ -662,6 +663,7 @@ if [ "$GUI" = 1 ]; then
 	<key>CFBundleDisplayName</key><string>Morrigan</string>
 	<key>CFBundleIdentifier</key><string>io.github.guidocauli.morrigan</string>
 	<key>CFBundleExecutable</key><string>morrigan-gui</string>
+	<key>CFBundleIconFile</key><string>morrigan</string>
 	<key>CFBundlePackageType</key><string>APPL</string>
 	<key>CFBundleShortVersionString</key><string>$VERSIONE</string>
 	<key>NSHighResolutionCapable</key><true/>
@@ -675,9 +677,9 @@ EOF
 		# voce di menu e icona (freedesktop)
 		desk=$(mktemp)
 		sed "s|^Exec=morrigan-gui|Exec=$PREFIX/bin/morrigan-gui|; s|^TryExec=morrigan-gui|TryExec=$PREFIX/bin/morrigan-gui|" \
-			"$SRC/packaging/morrigan.desktop" >"$desk"
+			"$SRC/packaging/io.github.guidocauli.morrigan.desktop" >"$desk"
 		in_prefisso mkdir -p "$PREFIX/share/applications" "$PREFIX/share/icons/hicolor/scalable/apps"
-		in_prefisso install -m 644 "$desk" "$PREFIX/share/applications/morrigan.desktop"
+		in_prefisso install -m 644 "$desk" "$PREFIX/share/applications/io.github.guidocauli.morrigan.desktop"
 		in_prefisso install -m 644 "$SRC/packaging/morrigan.svg" "$PREFIX/share/icons/hicolor/scalable/apps/morrigan.svg"
 		rm -f "$desk"
 		if command -v update-desktop-database >/dev/null 2>&1; then

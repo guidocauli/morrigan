@@ -43,6 +43,8 @@ jobs:
           sh install.sh --no-deps --user --yes --lang en
           "$HOME/.local/bin/morrigan" version
           test -x "$HOME/Applications/Morrigan.app/Contents/MacOS/morrigan-gui"
+          test -s "$HOME/Applications/Morrigan.app/Contents/Resources/morrigan.icns"
+          plutil -lint "$HOME/Applications/Morrigan.app/Contents/Info.plist"
           sh install.sh --user --uninstall --yes
           test ! -e "$HOME/.local/bin/morrigan"
       - name: Installatore (Windows)
