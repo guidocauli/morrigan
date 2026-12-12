@@ -16,7 +16,9 @@ import (
 
 const baseSchemi = "https://github.com/guidocauli/morrigan/schemas/"
 
-func stringhe() map[string]any { return map[string]any{"type": "array", "items": map[string]any{"type": "string"}} }
+func stringhe() map[string]any {
+	return map[string]any{"type": "array", "items": map[string]any{"type": "string"}}
+}
 
 // Schemi: nome → schema.
 func Schemi() map[string]map[string]any {

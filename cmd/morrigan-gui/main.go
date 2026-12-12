@@ -24,6 +24,7 @@ import (
 
 	"github.com/guidocauli/morrigan/internal/audit"
 	"github.com/guidocauli/morrigan/internal/i18n"
+	"github.com/guidocauli/morrigan/internal/osint"
 	"github.com/guidocauli/morrigan/internal/paths"
 )
 
@@ -71,6 +72,12 @@ func main() {
 				fmt.Fprintln(os.Stderr, "morrigan-gui: "+err.Error())
 				os.Exit(1)
 			}
+			if id == "" {
+				if _, err := osint.RunScheduledRecipes(context.Background(), paths.ConfigDir()); err != nil {
+					fmt.Fprintln(os.Stderr, "morrigan-gui: "+err.Error())
+					os.Exit(1)
+				}
+			}
 			return
 		case "--version", "version":
 			fmt.Printf("morrigan-gui %s — Guido Cauli <guido.cauli@gmail.com>\n", version)
@@ -78,6 +85,7 @@ func main() {
 		}
 	}
 	preparaLingua(lingua)
+	osint.Version = version
 
 	a := app.NewWithID("io.github.guidocauli.morrigan")
 	a.Settings().SetTheme(temaNext{})
@@ -106,6 +114,8 @@ func finestra(azione, bersaglio string) fyne.CanvasObject {
 		{id: audit.KindPorts, chiave: "mr_sez_porte", crea: paginaPorte},
 		{id: "cve", chiave: "mr_sez_cve", crea: paginaCVE},
 		{id: audit.KindLocal, chiave: "mr_sez_locale", crea: paginaLocale},
+		{id: audit.KindExternal, chiave: "mr_sez_esterno", crea: paginaEsterno},
+		{id: audit.KindAccess, chiave: "mr_sez_accessi", crea: paginaAccessi},
 		{id: "history", chiave: "mr_sez_storico", crea: paginaStorico},
 		{id: "schedules", chiave: "mr_sez_programmati", crea: paginaProgrammati},
 	}

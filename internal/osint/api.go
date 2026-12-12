@@ -565,13 +565,15 @@ func (s *server) rilievi(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	kind, da := r.URL.Query().Get("kind"), dataDa(r)
-	// l'ultimo di ogni serie (tipo e bersaglio)
+	// l'ultimo di ogni serie (tipo e bersaglio): lo storico è dal più nuovo
 	ultimo := map[string]audit.Summary{}
 	for _, x := range h {
 		if x.Error != "" || (kind != "" && x.Kind != kind) || x.Started.Before(da) {
 			continue
 		}
-		ultimo[x.Kind+"|"+x.Target] = x
+		if _, c := ultimo[x.Kind+"|"+x.Target]; !c {
+			ultimo[x.Kind+"|"+x.Target] = x
+		}
 	}
 	out := []rilievoAPI{}
 	for _, x := range ultimo {

@@ -17,6 +17,7 @@ import (
 	"runtime"
 
 	"github.com/guidocauli/morrigan/internal/i18n"
+	"github.com/guidocauli/morrigan/internal/osint"
 	"github.com/guidocauli/morrigan/internal/paths"
 	"github.com/guidocauli/morrigan/internal/timer"
 )
@@ -64,6 +65,8 @@ fatto:
 		os.Exit(1)
 	}
 }
+
+func init() { osint.Version = version }
 
 func run(dir string, args []string) error {
 	if len(args) > 0 {

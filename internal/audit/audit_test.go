@@ -174,6 +174,7 @@ tcp   ESTAB  0 0 10.0.0.1:22 10.0.0.2:5555`
 
 func TestStoricoEConfronto(t *testing.T) {
 	t.Setenv("XDG_STATE_HOME", t.TempDir())
+	t.Setenv("MORRIGAN_DATA", "")
 	t0 := time.Now().Add(-time.Hour)
 	a := &Scan{Kind: KindARP, Target: "192.168.1.0/24", Started: t0, Finished: t0.Add(time.Second),
 		Devices: []Device{{IP: "192.168.1.1", MAC: "aa:aa:aa:aa:aa:01"}, {IP: "192.168.1.2", MAC: "aa:aa:aa:aa:aa:02"}}}
@@ -240,6 +241,7 @@ func TestStoricoEConfronto(t *testing.T) {
 func TestProgrammati(t *testing.T) {
 	d := t.TempDir()
 	t.Setenv("XDG_STATE_HOME", t.TempDir())
+	t.Setenv("MORRIGAN_DATA", "")
 	if _, err := SetSchedule(d, Schedule{Kind: KindPorts, Target: "-oN x", Every: 60}); err == nil {
 		t.Error("bersaglio non valido accettato")
 	}

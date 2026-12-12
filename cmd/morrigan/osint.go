@@ -8,7 +8,9 @@ package main
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
+	"github.com/BurntSushi/toml"
 	"os"
 	"os/signal"
 	"sort"
@@ -22,14 +24,14 @@ import (
 	"github.com/guidocauli/morrigan/internal/osint"
 )
 
-const osintForm = "external PERIMETER [--modules M,…] [--active] [--follow] | access [--days N] [--sources S,…] [--follow] | " +
+const osintForm = "external PERIMETER [--modules M,…] [--active] [--follow] | access [SOURCE] [--days N] [--follow] | access-config show|save FILE | " +
 	"perimeter list|show NAME|save FILE|add NAME --domain D… [--network N…] [--asn N…]|delete NAME | " +
 	"recipe list|show NAME|save FILE|delete NAME|run NAME [--perimeter P] [--follow] | modules [PERIMETER] | " +
 	"keys | key set SOURCE KEY | key remove SOURCE | export FILE [--perimeter P…] [--recipe R…] | import FILE [--yes] | " +
 	"schemas DIR | serve [--socket PATH] [--tcp ADDR --cert FILE --key FILE] [--web]"
 
 var comandiOSINT = map[string]bool{"external": true, "access": true, "perimeter": true, "recipe": true, "modules": true,
-	"keys": true, "key": true, "export": true, "import": true, "schemas": true, "serve": true}
+	"keys": true, "key": true, "access-config": true, "export": true, "import": true, "schemas": true, "serve": true}
 
 func cmdOSINT(dir string, args []string) error {
 	var resto, moduli, domini, reti, perimetri, recipe []string
@@ -94,11 +96,45 @@ func cmdOSINT(dir string, args []string) error {
 		}
 		return auditRun(audit.Options{Kind: audit.KindExternal, Target: resto[0], Modules: pulisciLista(moduli), Active: attivi, Dir: dir}, follow)
 	case "access":
-		o := audit.Options{Kind: audit.KindAccess, Modules: pulisciLista(moduli), Dir: dir}
+		o := audit.Options{Kind: audit.KindAccess, Dir: dir}
+		if len(resto) > 1 {
+			return forma()
+		}
+		if len(resto) == 1 {
+			o.Target = resto[0]
+		}
 		if giorni > 0 {
 			o.Since = time.Now().AddDate(0, 0, -giorni)
 		}
 		return auditRun(o, follow)
+	case "access-config":
+		switch {
+		case len(resto) == 1 && resto[0] == "show":
+			c, err := osint.LoadAccessConfig(dir)
+			if err != nil {
+				return err
+			}
+			if len(c.Sources) == 0 {
+				c.Sources = osint.FontiDefault()
+			}
+			if db := osint.TrovaGeoDB(c); db != "" && c.GeoDB == "" {
+				c.GeoDB = db
+			}
+			return printJSON(c)
+		case len(resto) == 2 && resto[0] == "save":
+			b, err := os.ReadFile(resto[1])
+			if err != nil {
+				return err
+			}
+			var c osint.ConfigAccessi
+			if err := json.Unmarshal(b, &c); err != nil {
+				if _, err2 := toml.Decode(string(b), &c); err2 != nil {
+					return err
+				}
+			}
+			return osint.SaveAccessConfig(dir, &c)
+		}
+		return forma()
 	case "modules":
 		var p *osint.Perimeter
 		if len(resto) > 0 {
@@ -295,7 +331,9 @@ func recipeRun(dir, nome, per string, follow bool) error {
 	defer stop()
 	o := osint.OpzioniRecipe{Perimeter: per}
 	if follow {
-		o.Progress = func(p float64, task string) { _ = printJSONRiga(map[string]any{"event": "progress", "percent": p, "task": task}) }
+		o.Progress = func(p float64, task string) {
+			_ = printJSONRiga(map[string]any{"event": "progress", "percent": p, "task": task})
+		}
 	}
 	s, err := osint.RunRecipe(ctx, dir, nome, o)
 	if follow {

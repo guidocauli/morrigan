@@ -123,7 +123,6 @@ async function rilievi() {
 
 async function scan() {
   const l = await api("GET", "/v1/scans");
-  l.reverse();
   P.innerHTML = !l.length ? `<p class="vuoto">${t("nessuno")}</p>` :
     `<table><tr><th>${t("quando")}</th><th>${t("tipo")}</th><th>${t("bersaglio")}</th><th>${t("riepilogo")}</th><th></th></tr>` +
     l.map(s => `<tr><td>${data(s.started)}</td><td>${esc(s.kind)}</td><td>${esc(s.target)}</td>

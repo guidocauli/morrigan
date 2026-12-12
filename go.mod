@@ -8,6 +8,7 @@ require golang.org/x/sys v0.38.0
 
 require (
 	github.com/miekg/dns v1.1.62 // indirect
+	github.com/oschwald/maxminddb-golang v1.13.1 // indirect
 	golang.org/x/mod v0.23.0 // indirect
 	golang.org/x/sync v0.11.0 // indirect
 	golang.org/x/tools v0.30.0 // indirect

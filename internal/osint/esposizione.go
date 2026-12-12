@@ -224,8 +224,10 @@ func scanInterni() map[string]*audit.Host {
 	if err != nil {
 		return out
 	}
-	// lo storico è dal più vecchio al più nuovo: i più nuovi sovrascrivono
-	for _, s := range st {
+	// lo storico è dal più nuovo al più vecchio: si legge al contrario,
+	// così i più nuovi sovrascrivono
+	for i := len(st) - 1; i >= 0; i-- {
+		s := st[i]
 		if s.Kind != audit.KindPorts || s.Error != "" {
 			continue
 		}

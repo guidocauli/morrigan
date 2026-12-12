@@ -22,6 +22,7 @@ import (
 	"github.com/guidocauli/morrigan/internal/audit"
 	"github.com/guidocauli/morrigan/internal/i18n"
 	"github.com/guidocauli/morrigan/internal/inventory"
+	"github.com/guidocauli/morrigan/internal/osint"
 	"github.com/guidocauli/morrigan/internal/paths"
 	"github.com/guidocauli/morrigan/internal/timer"
 )
@@ -59,6 +60,12 @@ type stato struct {
 	FonteCVE  string
 	FiltroCVE string
 
+	// OSINT: perimetri, recipe e il loro stato; il perimetro scelto
+	Perimetri       []*osint.Perimeter
+	Ricette         []osint.Recipe
+	StatiRicette    map[string]osint.StatoRecipe
+	PerimetroScelto string
+
 	mu        sync.Mutex
 	ascolto   map[string][]func()
 	vaiPagina func(string)
@@ -88,6 +95,7 @@ const (
 	tBase      = "base" // strumenti, reti, host
 	tPorte     = "porte"
 	tCVE       = "cve"
+	tOSINT     = "osint" // perimetri, recipe, chiavi, fonti degli accessi
 )
 
 func (s *stato) ascolta(argomento string, f func()) {
@@ -128,14 +136,42 @@ func (s *stato) caricaBase() {
 }
 
 func (s *stato) caricaStorico() {
+	primo := s.Storico == nil
 	go func() {
 		l, err := audit.History()
+		// all'avvio: l'ultimo scan riuscito di ogni tipo nella sua pagina
+		ultimi := map[string]*audit.Scan{}
+		if primo && err == nil {
+			visti := map[string]bool{}
+			for _, x := range l { // dal più nuovo
+				if visti[x.Kind] || x.Error != "" {
+					continue
+				}
+				visti[x.Kind] = true
+				if sc, e := audit.Load(x.ID); e == nil {
+					ultimi[x.Kind] = sc
+				}
+			}
+		}
 		nelThread(func() {
 			if err != nil {
 				s.mostraErrore(err)
 			}
+			if l == nil {
+				l = []audit.Summary{}
+			}
 			s.Storico = l
+			cambiati := false
+			for k, sc := range ultimi {
+				if s.Risultati[k] == nil {
+					s.Risultati[k] = sc
+					cambiati = true
+				}
+			}
 			s.avvisa(tStorico)
+			if cambiati {
+				s.avvisa(tRisultati)
+			}
 		})
 	}()
 }

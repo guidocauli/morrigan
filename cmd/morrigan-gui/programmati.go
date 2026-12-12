@@ -14,6 +14,7 @@ import (
 	"fyne.io/fyne/v2/widget"
 
 	"github.com/guidocauli/morrigan/internal/audit"
+	"github.com/guidocauli/morrigan/internal/osint"
 	"github.com/guidocauli/morrigan/internal/timer"
 )
 
@@ -155,9 +156,99 @@ func paginaProgrammati() fyne.CanvasObject {
 	st.ascolta(tBase, aggiorna)
 	aggiorna()
 	mostraCampi()
+
+	// --- recipe ---
+	ricette := container.NewVBox()
+	aggiornaRicette := func() {
+		ricette.Objects = nil
+		for _, r := range st.Ricette {
+			ricette.Add(schedaRecipe(r))
+		}
+		ricette.Refresh()
+	}
+	st.ascolta(tOSINT, aggiornaRicette)
+	st.ascolta(tLavoro, aggiornaRicette)
+	if st.Ricette == nil {
+		st.caricaOSINT()
+	}
+	aggiornaRicette()
+	testaRic := container.NewBorder(nil, nil, titoletto(T("mr_recipe_titolo")), pulsanteLieve(T("mr_rec_nuova"), procRecipe))
+	contenuto := container.NewVBox(elenco, widget.NewSeparator(), testaRic, paragrafo(T("mr_recipe_aiuto"), "placeholder"), ricette)
 	testa := container.NewVBox(aiuto, rigaTimer, widget.NewSeparator(), nuovo, widget.NewSeparator(),
 		titoletto(T("mr_programmati")), inCorso)
-	return container.NewBorder(testa, nil, nil, nil, container.NewVScroll(elenco))
+	return container.NewBorder(testa, nil, nil, nil, container.NewVScroll(contenuto))
+}
+
+// schedaRecipe: una recipe con la cadenza, le notifiche e l'ultimo giro.
+func schedaRecipe(r osint.Recipe) fyne.CanvasObject {
+	tit := r.Name + " · " + T("mr_tipo_"+r.Kind)
+	if r.Perimeter != "" {
+		tit += " · " + r.Perimeter
+	}
+	nome := testo(tit, cTesto, 0)
+	nomiFreq := make([]string, len(osint.Cadenze))
+	scelta := 0
+	for i, c := range osint.Cadenze {
+		nomiFreq[i] = T("mr_ogni_" + strconv.Itoa(c))
+		// le predefinite girano col timer solo dopo averle salvate
+		if c == r.Every && !r.Builtin {
+			scelta = i
+		}
+	}
+	freq := widget.NewSelect(nomiFreq, nil)
+	freq.SetSelectedIndex(scelta)
+	freq.OnChanged = func(string) {
+		q := r
+		q.Every = osint.Cadenze[max(0, freq.SelectedIndex())]
+		if q.Kind == audit.KindExternal && q.Perimeter == "" && q.Every > 0 {
+			// programmata: serve un perimetro fisso
+			q.Perimeter = st.PerimetroScelto
+		}
+		if err := osint.SaveRecipe(st.dir, &q); err != nil {
+			st.mostraErrore(err)
+		}
+		st.caricaOSINT()
+	}
+	notif := widget.NewCheck(T("mr_notifiche"), func(v bool) {
+		if v == r.Notify {
+			return
+		}
+		q := r
+		q.Notify = v
+		if err := osint.SaveRecipe(st.dir, &q); err != nil {
+			st.mostraErrore(err)
+		}
+		st.caricaOSINT()
+	})
+	notif.SetChecked(r.Notify)
+	s := st.StatiRicette[r.Name]
+	ultimo := T("mr_mai_eseguito")
+	col := fyne.ThemeColorName("placeholder")
+	if !s.Last.IsZero() {
+		ultimo = T("mr_ultimo_giro", quando(s.Last))
+	}
+	if s.LastErr != "" {
+		ultimo += " · " + T("mr_errore") + ": " + primaRiga(s.LastErr)
+		col = "error"
+	}
+	ora := pulsanteLieve(T("mr_esegui_ora"), func() { st.avviaRecipe(r.Name, st.PerimetroScelto) })
+	abilita(ora, st.Lavoro == nil && (r.Kind != audit.KindExternal || r.Perimeter != "" || st.PerimetroScelto != ""))
+	apri := pulsanteLieve(T("mr_apri"), func() { st.apri(s.LastID) })
+	if s.LastID == "" {
+		apri.Hide()
+	}
+	togli := pulsanteLieve(T("mr_elimina"), func() {
+		if err := osint.DeleteRecipe(st.dir, r.Name); err != nil {
+			st.mostraErrore(err)
+		}
+		st.caricaOSINT()
+	})
+	if r.Builtin {
+		togli.Hide()
+	}
+	destra := container.NewHBox(freq, notif, ora, apri, togli)
+	sinistra := container.NewVBox(nome, paragrafo(ultimo, col))
+	return container.NewVBox(sfondo(cSuperf, container.NewBorder(nil, nil, nil, destra, sinistra)), widget.NewSeparator())
 }
 
 func schedaProgrammato(p audit.Schedule) fyne.CanvasObject {
