@@ -174,7 +174,7 @@ func scanARP(ctx context.Context, target string, priv bool, s *Scan) ([]Device, 
 	s.Target = n.CIDR
 	_, rete, _ := net.ParseCIDR(n.CIDR)
 	var devs []Device
-	if priv {
+	if _, err := Find("arp-scan"); err == nil && priv {
 		args := []string{"--plain", "--ignoredups", "--retry=2", "--interface=" + n.Interface, n.CIDR}
 		s.Command = "arp-scan " + strings.Join(args, " ")
 		out, err := execTool(ctx, true, nil, "arp-scan", args...)
@@ -183,23 +183,27 @@ func scanARP(ctx context.Context, target string, priv bool, s *Scan) ([]Device, 
 		}
 		devs = ParseArpScan(string(out))
 	} else {
-		if n.Hosts > MaxFallbackHosts {
+		// senza arp-scan (o senza privilegi): nmap -sn riempie la tabella
+		// ARP del sistema, che poi si legge
+		if !priv && n.Hosts > MaxFallbackHosts {
 			return nil, i18n.Errorf("network %s too large without privileges (at most %d addresses)", n.CIDR, MaxFallbackHosts)
 		}
+		cmd := ""
 		if _, err := Find("nmap"); err == nil {
 			args := []string{"-sn", "-n", "-T4", "--max-retries", "1", n.CIDR}
-			s.Command = "nmap " + strings.Join(args, " ") + "; /proc/net/arp"
-			if _, err := execTool(ctx, false, nil, "nmap", args...); err != nil {
+			cmd = "nmap " + strings.Join(args, " ") + "; "
+			if _, err := execTool(ctx, priv, nil, "nmap", args...); err != nil {
 				return nil, err
 			}
-		} else {
-			s.Command = "/proc/net/arp"
+		} else if priv {
+			return nil, i18n.Errorf("%s not installed", "arp-scan / nmap")
 		}
-		b, err := os.ReadFile("/proc/net/arp")
+		l, tab, err := tabellaARP(ctx, n.Interface, rete)
+		s.Command = cmd + tab
 		if err != nil {
 			return nil, err
 		}
-		devs = ParseProcArp(string(b), n.Interface, rete)
+		devs = l
 	}
 	for i := range devs {
 		if devs[i].Vendor == "" {

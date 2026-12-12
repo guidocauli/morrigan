@@ -12,8 +12,8 @@ import (
 	"strings"
 	"time"
 
-	"github.com/guidocauli/morrigan/internal/inventory"
 	"github.com/guidocauli/morrigan/internal/i18n"
+	"github.com/guidocauli/morrigan/internal/inventory"
 )
 
 // Options descrive uno scan.

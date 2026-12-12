@@ -3,8 +3,9 @@
 // Audit di questa macchina: socket in ascolto e loro esposizione, firewall,
 // configurazione di sshd, account, parametri del kernel, file SUID.
 // Senza privilegi si legge quello che un utente può leggere; con pkexec si
-// aggiungono le regole del firewall, la configurazione effettiva di sshd,
-// le password vuote e i processi di tutti i socket.
+// aggiungono (su Linux) le regole del firewall, la configurazione effettiva
+// di sshd, le password vuote e i processi di tutti i socket. Sugli altri
+// sistemi le parti che cambiano sono in sistema.go.
 
 package audit
 
@@ -16,6 +17,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"regexp"
+	"runtime"
 	"sort"
 	"strconv"
 	"strings"
@@ -274,7 +276,7 @@ func SSHDConfig(path string) map[string]string {
 			case "include":
 				for _, g := range strings.Fields(v) {
 					if !filepath.IsAbs(g) {
-						g = filepath.Join("/etc/ssh", g)
+						g = filepath.Join(filepath.Dir(path), g)
 					}
 					files, _ := filepath.Glob(g)
 					sort.Strings(files)
@@ -361,6 +363,9 @@ func fileSUID() []string {
 // posseduto: se il file appartiene a un pacchetto (il secondo valore è
 // false se non c'è un gestore di pacchetti noto)
 func posseduto(p string) (bool, bool) {
+	if runtime.GOOS != "linux" {
+		return possedutoSistema(p)
+	}
 	prova := func(file, nome string, args ...string) (bool, bool) {
 		if _, err := exec.LookPath(nome); err != nil {
 			return false, false
@@ -391,9 +396,23 @@ func auditLocal(ctx context.Context, priv bool, s *Scan) ([]Finding, []Socket, [
 		f = append(f, Finding{Check: check, Severity: sev, Subject: subject, Args: args})
 	}
 	var sez map[string]string
-	if priv {
-		s.Command = "pkexec bash -c '<ss -tulpn; nft list ruleset; iptables-save; sshd -T; /etc/shadow>'"
-		out, err := execTool(ctx, true, nil, "bash", "-c", scriptLocale)
+	switch {
+	case runtime.GOOS != "linux":
+		// gli altri sistemi: i socket con il programma del sistema (con i
+		// privilegi vede i processi di tutti), il resto da file leggibili
+		sez = map[string]string{}
+		out, cmd, err := socketSistema(ctx, priv)
+		if err != nil && (err == ErrDenied || err == ErrCancelled || priv) {
+			return nil, nil, nil, err
+		}
+		sez["ss"] = out
+		s.Command = cmd
+		if f := fileSSHD(); f != "" {
+			s.Command += "; " + f
+		}
+	case priv:
+		s.Command = "pkexec sh -c '<ss -tulpn; nft list ruleset; iptables-save; sshd -T; /etc/shadow>'"
+		out, err := execTool(ctx, true, nil, "sh", "-c", scriptLocale)
 		if err != nil {
 			return nil, nil, nil, err
 		}
@@ -401,7 +420,7 @@ func auditLocal(ctx context.Context, priv bool, s *Scan) ([]Finding, []Socket, [
 		if _, err := Find("ss"); err != nil {
 			sez["ss"] = procNet()
 		}
-	} else {
+	default:
 		s.Command = "ss -H -tulnp; /etc/ssh/sshd_config; /proc/sys; /etc/passwd; SUID"
 		sez = map[string]string{}
 		if ss, err := Find("ss"); err == nil {
@@ -419,7 +438,10 @@ func auditLocal(ctx context.Context, priv bool, s *Scan) ([]Finding, []Socket, [
 
 	// --- firewall -----------------------------------------------------------
 	fw := ""
+	regoleNote := runtime.GOOS == "linux"
 	switch {
+	case runtime.GOOS != "linux":
+		fw, _ = firewallSistema(ctx)
 	case attivo("firewalld"):
 		fw = "firewalld"
 	case attivo("ufw"):
@@ -430,7 +452,7 @@ func auditLocal(ctx context.Context, priv bool, s *Scan) ([]Finding, []Socket, [
 		fw = "iptables"
 	}
 	regole := -1
-	if priv {
+	if priv && regoleNote {
 		n1, e1 := strconv.Atoi(strings.TrimSpace(sez["nft"]))
 		n2, e2 := strconv.Atoi(strings.TrimSpace(sez["iptables"]))
 		if e1 == nil || e2 == nil {
@@ -485,8 +507,8 @@ func auditLocal(ctx context.Context, priv bool, s *Scan) ([]Finding, []Socket, [
 	var ssh map[string]string
 	if priv && strings.TrimSpace(sez["sshd"]) != "" {
 		ssh = ParseSSHDT(sez["sshd"])
-	} else if _, err := os.Stat("/etc/ssh/sshd_config"); err == nil {
-		ssh = SSHDConfig("/etc/ssh/sshd_config")
+	} else if f := fileSSHD(); f != "" {
+		ssh = SSHDConfig(f)
 	}
 	if ssh != nil {
 		// i valori di serie di OpenSSH quando l'opzione non c'è
@@ -518,7 +540,7 @@ func auditLocal(ctx context.Context, priv bool, s *Scan) ([]Finding, []Socket, [
 	}
 
 	// --- account ------------------------------------------------------------
-	if b, err := os.ReadFile("/etc/passwd"); err == nil {
+	if b, err := os.ReadFile("/etc/passwd"); err == nil && runtime.GOOS != "windows" {
 		for _, l := range strings.Split(string(b), "\n") {
 			c := strings.Split(l, ":")
 			if len(c) > 3 && c[2] == "0" && c[0] != "root" {

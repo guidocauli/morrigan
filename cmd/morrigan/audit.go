@@ -14,6 +14,7 @@ import (
 	"os/exec"
 	"os/signal"
 	"path/filepath"
+	"runtime"
 	"strconv"
 	"strings"
 	"syscall"
@@ -82,11 +83,7 @@ func cmdAudit(dir string, args []string) error {
 	case "networks":
 		return printJSON(audit.Networks())
 	case "tools":
-		t := map[string]bool{}
-		for _, p := range []string{"nmap", "arp-scan", "pkexec", "ss", "notify-send"} {
-			_, err := audit.Find(p)
-			t[p] = err == nil
-		}
+		t := audit.Strumenti()
 		t["nvd_key"] = audit.NVDKey(dir) != ""
 		return printJSON(t)
 	case "arp", "scan", "local":
@@ -342,11 +339,23 @@ func auditSintesi(s audit.Summary) string {
 
 // i report vanno in Documenti/Morrigan (xdg-user-dir), altrimenti nella home
 func cartellaReport() string {
-	if out, err := exec.Command("xdg-user-dir", "DOCUMENTS").Output(); err == nil {
-		if d := strings.TrimSpace(string(out)); d != "" {
-			return filepath.Join(d, "Morrigan")
+	h, _ := os.UserHomeDir()
+	// Linux e BSD: la cartella Documenti dell'utente secondo XDG
+	if runtime.GOOS != "windows" && runtime.GOOS != "darwin" {
+		if out, err := exec.Command("xdg-user-dir", "DOCUMENTS").Output(); err == nil {
+			if d := strings.TrimSpace(string(out)); d != "" && d != h {
+				return filepath.Join(d, "Morrigan")
+			}
 		}
 	}
-	h, _ := os.UserHomeDir()
+	// Windows e macOS (e chi non ha xdg-user-dir): Documents, se c'è
+	if d := filepath.Join(h, "Documents"); esisteCartella(d) {
+		return filepath.Join(d, "Morrigan")
+	}
 	return filepath.Join(h, "Morrigan")
+}
+
+func esisteCartella(d string) bool {
+	fi, err := os.Stat(d)
+	return err == nil && fi.IsDir()
 }

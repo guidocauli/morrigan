@@ -32,6 +32,33 @@ Al primo avvio su Linux e BSD Morrigan copia storico e configurazione di
 Core:WM (`~/.local/state/corewm/morrigan`, `~/.config/corewm/morrigan`),
 senza toccare gli originali.
 
+## Sistemi
+
+Morrigan gira su Linux, FreeBSD, OpenBSD, NetBSD, macOS e Windows (amd64 e
+arm64). Lo scan delle porte usa nmap; il resto cambia da un sistema all'altro:
+
+| | Dispositivi della LAN | Socket in ascolto | Firewall | Privilegi | Notifiche |
+| --- | --- | --- | --- | --- | --- |
+| Linux | arp-scan, oppure nmap + `/proc/net/arp` | ss, `/proc/net` | firewalld, ufw, nftables, iptables | pkexec, doas, sudo | notify-send |
+| FreeBSD | arp-scan, oppure nmap + `arp -an` | sockstat | pf, ipfw, ipfilter (`rc.conf`) | pkexec, doas, sudo | notify-send |
+| OpenBSD, NetBSD | arp-scan, oppure nmap + `arp -an` | netstat | pf, npf | doas, sudo | notify-send |
+| macOS | arp-scan, oppure nmap + `arp -an` | netstat + lsof | firewall delle applicazioni | finestra della password di sistema | Centro notifiche |
+| Windows | nmap (con Npcap) + `arp -a` | netstat + tasklist | Windows Defender Firewall | Morrigan avviato come amministratore | notifiche di Windows |
+
+I controlli del kernel (sysctl) e le regole del firewall sono per ora solo
+su Linux; i file SUID si confrontano con i pacchetti su Linux e FreeBSD e
+con il sistema base su macOS, OpenBSD e NetBSD.
+
+### Pacchetti
+
+    Debian/Ubuntu   apt install nmap arp-scan libnotify-bin
+    RedHat/Fedora   dnf install nmap arp-scan libnotify
+    Arch            pacman -S nmap arp-scan libnotify
+    FreeBSD         pkg install nmap arp-scan
+    OpenBSD         pkg_add nmap arp-scan
+    macOS           brew install nmap arp-scan
+    Windows         nmap da nmap.org (con Npcap)
+
 ## Licenza
 
 GPL-3.0

@@ -1,9 +1,9 @@
 // Morrigan — Guido Cauli <guido.cauli@gmail.com> — Licenza GPL-3.0
 //
-// Scan programmati: li avvia la shell di Core:WM (corewmctl audit
-// run-scheduled ogni pochi minuti, finché la sessione è aperta). Girano
-// senza privilegi (nessuno è lì a dare la password) e, se qualcosa cambia
-// rispetto allo scan precedente, mandano una notifica.
+// Scan programmati: li avvia "morrigan run-scheduled" ogni pochi minuti,
+// dal timer del sistema. Girano senza privilegi (nessuno è lì a dare la
+// password) e, se qualcosa cambia rispetto allo scan precedente, mandano
+// una notifica.
 
 package audit
 
@@ -12,11 +12,9 @@ import (
 	"encoding/json"
 	"fmt"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"strconv"
 	"strings"
-	"syscall"
 	"time"
 
 	"github.com/guidocauli/morrigan/internal/i18n"
@@ -156,10 +154,10 @@ func RunScheduled(ctx context.Context, dir, only string) (int, error) {
 		return 0, err
 	}
 	defer lock.Close()
-	if err := syscall.Flock(int(lock.Fd()), syscall.LOCK_EX|syscall.LOCK_NB); err != nil {
+	if !blocca(lock) {
 		return 0, nil // un altro giro è già in corso
 	}
-	defer syscall.Flock(int(lock.Fd()), syscall.LOCK_UN)
+	defer sblocca(lock)
 
 	n := 0
 	for _, s := range Schedules(dir) {
@@ -248,15 +246,8 @@ func notifyChanges(s *Scan) {
 	if len(righe) > 6 {
 		righe = append(righe[:6], i18n.T("ui.mr_notif_altri", len(righe)-6))
 	}
-	urg := "normal"
-	if critica || len(c.NewDevices) > 0 {
-		urg = "critical"
-	}
 	titolo := i18n.T("ui.mr_notif_titolo", KindName(s.Kind), s.Target)
-	if _, err := exec.LookPath("notify-send"); err != nil {
-		return
-	}
-	_ = exec.Command("notify-send", "-a", "Morrigan", "-u", urg, "-i", "security-high", titolo, strings.Join(righe, "\n")).Run()
+	notifica(titolo, strings.Join(righe, "\n"), critica || len(c.NewDevices) > 0)
 }
 
 // KindName: il nome del tipo di scan nella lingua attiva.
