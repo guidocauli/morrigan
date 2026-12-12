@@ -17,6 +17,10 @@ on:
 permissions:
   contents: write
 
+# tag e release dal sito possono partire insieme: una esecuzione alla volta
+concurrency:
+  group: release-${{ inputs.tag || github.event.release.tag_name || github.ref_name }}
+
 jobs:
   pacchetti:
     strategy:
