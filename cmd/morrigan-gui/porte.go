@@ -1,0 +1,362 @@
+// Morrigan — Guido Cauli <guido.cauli@gmail.com> — Licenza GPL-3.0
+//
+// Porte: port scan con nmap (profili), host e porte trovati con le note
+// dell'analisi, i CVE di ogni servizio, i cambiamenti dal precedente.
+
+package main
+
+import (
+	"fmt"
+	"sort"
+	"strings"
+
+	"fyne.io/fyne/v2"
+	"fyne.io/fyne/v2/container"
+	"fyne.io/fyne/v2/widget"
+
+	"github.com/guidocauli/morrigan/internal/audit"
+)
+
+var profili = []string{audit.ProfileDiscovery, audit.ProfileQuick, audit.ProfileFull, audit.ProfileFootprint, audit.ProfileVuln}
+
+func paginaPorte() fyne.CanvasObject {
+	bersaglio := widget.NewEntry()
+	bersaglio.SetPlaceHolder("192.168.1.10 · 10.0.0.0/24")
+	inventario := widget.NewSelect(nil, nil)
+	inventario.PlaceHolder = T("mr_scegli_host")
+	porte := widget.NewEntry()
+	porte.SetPlaceHolder("22,80,443,8000-8100")
+	nomiProfili := make([]string, len(profili))
+	for i, p := range profili {
+		nomiProfili[i] = T("mr_profilo_" + p)
+	}
+	profilo := widget.NewRadioGroup(nomiProfili, nil)
+	profilo.Horizontal = true
+	profilo.Required = true
+	profilo.SetSelected(nomiProfili[1])
+	priv := widget.NewCheck(T("mr_con_privilegi"), nil)
+	aiuto := paragrafo("", "placeholder")
+	scelto := func() string {
+		for i, n := range nomiProfili {
+			if n == profilo.Selected {
+				return profili[i]
+			}
+		}
+		return audit.ProfileQuick
+	}
+	aggiornaAiuto := func() {
+		t := T("mr_profilo_aiuto_" + scelto())
+		if priv.Checked {
+			t += " " + T("mr_porte_priv")
+		} else {
+			t += " " + T("mr_porte_nopriv")
+		}
+		impostaParagrafo(aiuto, t, "placeholder")
+	}
+	profilo.OnChanged = func(string) { aggiornaAiuto() }
+	priv.OnChanged = func(bool) { aggiornaAiuto() }
+	var host []string
+	inventario.OnChanged = func(string) {
+		i := inventario.SelectedIndex()
+		if i >= 0 && i < len(host) {
+			bersaglio.SetText(host[i])
+		}
+	}
+	var scansiona *widget.Button
+	scansiona = pulsante(T("mr_scansiona"), func() {
+		t := strings.Join(strings.FieldsFunc(bersaglio.Text, func(r rune) bool { return r == ',' || r == ' ' || r == '\t' }), " ")
+		if t == "" {
+			return
+		}
+		st.avvia(audit.Options{Kind: audit.KindPorts, Target: t, Profile: scelto(), Ports: strings.TrimSpace(porte.Text), Privileged: priv.Checked})
+	})
+	bersaglio.OnSubmitted = func(string) { scansiona.OnTapped() }
+
+	riga1 := container.NewGridWithColumns(3,
+		campo(T("mr_bersaglio"), bersaglio),
+		campo(T("mr_dall_inventario"), inventario),
+		campo(T("mr_porte_opz"), porte))
+	riga2 := container.NewBorder(nil, nil, titoletto(T("mr_profilo")), container.NewHBox(priv, scansiona), profilo)
+
+	sintesi := paragrafo("", "placeholder")
+	erroreScan := paragrafo("", "error")
+	chiuse := paragrafo("", "warning")
+	cveTesto := paragrafo("", "placeholder")
+	var cveBott *widget.Button
+	cveBott = pulsanteLieve(T("mr_cve_cerca"), func() {
+		if s := st.Risultati[audit.KindPorts]; s != nil {
+			st.avviaCVE(s.ID, audit.KindPorts, !s.CVEChecked.IsZero())
+		}
+	})
+	rigaCVE := container.NewBorder(nil, nil, nil, cveBott, cveTesto)
+	elenco := container.NewVBox()
+	scorri := container.NewVScroll(elenco)
+	vuota := vuoto(T("mr_porte_vuota"))
+	corpo := container.NewStack(scorri, vuota)
+
+	aggiornaBase := func() {
+		host = host[:0]
+		voci := []string{}
+		for _, h := range st.Host {
+			voci = append(voci, h.Name+" · "+h.Address)
+			host = append(host, h.Address)
+		}
+		inventario.Options = voci
+		inventario.Refresh()
+		if len(voci) == 0 {
+			inventario.Disable()
+		} else {
+			inventario.Enable()
+		}
+		if !st.Privilegi() {
+			priv.SetChecked(false)
+			priv.Disable()
+		} else {
+			priv.Enable()
+		}
+	}
+	ultimo := ""
+	aggiorna := func() {
+		abilita(scansiona, st.Lavoro == nil)
+		s := st.Risultati[audit.KindPorts]
+		abilita(cveBott, st.Lavoro == nil && s != nil && s.Error == "" && len(s.Hosts) > 0)
+		if s == nil {
+			rigaCVE.Hide()
+			impostaParagrafo(sintesi, "", "placeholder")
+			impostaParagrafo(erroreScan, "", "error")
+			impostaParagrafo(chiuse, "", "warning")
+			vuota.Show()
+			scorri.Hide()
+			ultimo = ""
+			return
+		}
+		prof := s.Profile
+		if prof == "" {
+			prof = audit.ProfileQuick
+		}
+		t := T("mr_ultimo", quando(s.Started), s.Target) + " · " + T("mr_profilo_"+prof) + " · " + durata(s.Finished.Sub(s.Started))
+		c := s.Changes
+		var ch []string
+		if c == nil {
+			t += " · " + T("mr_primo_scan")
+		} else {
+			t += " · " + T("mr_cambi_porte", len(c.OpenedPorts), len(c.ClosedPorts), len(c.NewHosts), len(c.GoneHosts))
+			for _, p := range c.ClosedPorts {
+				ch = append(ch, T("mr_c_porta_chiusa", p.Host, fmt.Sprintf("%d/%s", p.Port, p.Proto), p.Service))
+			}
+			for _, h := range c.GoneHosts {
+				ch = append(ch, T("mr_c_host_sparito", h))
+			}
+		}
+		impostaParagrafo(sintesi, t, "placeholder")
+		impostaParagrafo(erroreScan, strings.TrimSpace(s.Error+"\n"+s.CVEError), "error")
+		impostaParagrafo(chiuse, strings.Join(ch, "\n"), "warning")
+		// CVE
+		aperti, gravi := contaCVE(s)
+		if audit.WithCVE(prof) || !s.CVEChecked.IsZero() || prof != audit.ProfileDiscovery {
+			rigaCVE.Show()
+		} else {
+			rigaCVE.Hide()
+		}
+		if !s.CVEChecked.IsZero() {
+			cveBott.SetText(T("mr_cve_aggiorna"))
+			impostaParagrafo(cveTesto, T("mr_cve_sintesi", aperti, gravi, quando(s.CVEChecked)), nomeColoreCVE(map[bool]string{true: "high"}[gravi > 0]))
+		} else {
+			cveBott.SetText(T("mr_cve_cerca"))
+			impostaParagrafo(cveTesto, T("mr_cve_mai"), "placeholder")
+		}
+		// gli host si ricostruiscono solo se lo scan è un altro o è cambiato
+		chiave := fmt.Sprintf("%s|%v|%v", s.ID, s.CVEChecked, s.Finished)
+		if chiave == ultimo {
+			return
+		}
+		ultimo = chiave
+		elenco.Objects = nil
+		aperte := map[string]bool{}
+		nuoviHost := map[string]bool{}
+		if c != nil {
+			for _, p := range c.OpenedPorts {
+				aperte[fmt.Sprintf("%s|%s|%d", p.Host, p.Proto, p.Port)] = true
+			}
+			for _, h := range c.NewHosts {
+				nuoviHost[h] = true
+			}
+		}
+		for _, h := range s.Hosts {
+			elenco.Add(schedaHost(h, nuoviHost[h.Address], aperte))
+		}
+		if len(s.Hosts) == 0 {
+			l := vuota.(*fyne.Container).Objects[1].(*widget.Label)
+			if s.Error == "" {
+				l.SetText(T("mr_nessun_host"))
+			} else {
+				l.SetText(T("mr_porte_vuota"))
+			}
+			vuota.Show()
+			scorri.Hide()
+		} else {
+			vuota.Hide()
+			scorri.Show()
+			scorri.ScrollToTop()
+		}
+		elenco.Refresh()
+	}
+	st.ascolta(tBase, aggiornaBase)
+	st.ascolta(tLavoro, aggiorna)
+	st.ascolta(tRisultati, aggiorna)
+	st.ascolta(tPorte, func() {
+		if st.BersaglioPorte != "" {
+			bersaglio.SetText(st.BersaglioPorte)
+			st.BersaglioPorte = ""
+		}
+	})
+	aggiornaBase()
+	aggiornaAiuto()
+	aggiorna()
+	if st.BersaglioPorte != "" {
+		bersaglio.SetText(st.BersaglioPorte)
+		st.BersaglioPorte = ""
+	}
+	testa := container.NewVBox(riga1, riga2, aiuto, widget.NewSeparator(), sintesi, erroreScan, chiuse, rigaCVE)
+	return container.NewBorder(testa, nil, nil, nil, corpo)
+}
+
+// contaCVE: CVE aperti (non corretti) sulle porte aperte, e quanti critici o alti.
+func contaCVE(s *audit.Scan) (int, int) {
+	n, g := 0, 0
+	for _, h := range s.Hosts {
+		for _, p := range h.Ports {
+			for _, c := range p.CVEs {
+				if c.Fixed {
+					continue
+				}
+				n++
+				if c.Severity == "critical" || c.Severity == "high" {
+					g++
+				}
+			}
+		}
+	}
+	return n, g
+}
+
+var larghezzePorte = []float32{90, 120, 0, 0}
+
+// schedaHost: un host con le sue porte.
+func schedaHost(h audit.Host, nuovo bool, aperte map[string]bool) fyne.CanvasObject {
+	nomi := []string{}
+	for _, x := range []string{h.Hostname} {
+		if x != "" {
+			nomi = append(nomi, x)
+		}
+	}
+	if h.Name != "" {
+		nomi = append(nomi, "« "+h.Name+" »")
+	}
+	tit := testo(h.Address, cAccento, 16)
+	tit.TextStyle.Bold = true
+	altri := testo(strings.Join(nomi, "  "), cTesto, 0)
+	segno := testo("", cCritico, 0)
+	if nuovo {
+		segno.Text = T("mr_nuovo")
+	}
+	det := []string{}
+	if h.MAC != "" {
+		det = append(det, h.MAC+" "+h.Vendor)
+	}
+	if h.OS != "" {
+		det = append(det, h.OS)
+	}
+	box := container.NewVBox(container.NewHBox(tit, altri, segno))
+	if len(det) > 0 {
+		box.Add(testo(strings.Join(det, " · "), cTestoDim, 11))
+	}
+	for _, n := range h.Notes {
+		box.Add(paragrafo("▲ "+audit.FindingText(n), nomeColoreGravita(n.Severity)))
+	}
+	if len(h.Ports) == 0 {
+		box.Add(testo(T("mr_nessuna_porta"), cTestoDim, 0))
+	} else {
+		box.Add(intestazione(larghezzePorte, T("mr_porta"), T("mr_stato"), T("mr_servizio"), T("mr_versione")))
+	}
+	for _, p := range h.Ports {
+		aperta := p.State == "open"
+		nuova := aperte[fmt.Sprintf("%s|%s|%d", h.Address, p.Proto, p.Port)]
+		statoT, statoImp := p.State, widget.LowImportance
+		if aperta {
+			statoImp = widget.SuccessImportance
+		}
+		if nuova {
+			statoT += " · " + T("mr_nuova")
+			statoImp = widget.DangerImportance
+		}
+		serv := p.Service
+		if p.Tunnel != "" {
+			serv = p.Tunnel + "/" + serv
+		}
+		ver := strings.TrimSpace(p.Product + " " + p.Version)
+		box.Add(riga(larghezzePorte, cella(fmt.Sprintf("%d/%s", p.Port, p.Proto), widget.MediumImportance), cella(statoT, statoImp),
+			cella(serv, widget.MediumImportance), cella(ver, widget.LowImportance)))
+		for _, n := range p.Notes {
+			box.Add(container.NewPadded(paragrafo("▲ "+audit.FindingText(n), nomeColoreGravita(n.Severity))))
+		}
+		if len(p.CVEs) > 0 {
+			box.Add(rigaCVEPorta(h, p))
+		}
+		if len(p.Scripts) > 0 {
+			box.Add(scriptPorta(p.Scripts))
+		}
+	}
+	return container.NewVBox(sfondo(cSuperf, box), widget.NewSeparator())
+}
+
+// rigaCVEPorta: quanti CVE aperti, il più grave, e il passaggio alla pagina CVE.
+func rigaCVEPorta(h audit.Host, p audit.Port) fyne.CanvasObject {
+	var aperti []audit.CVE
+	corretti := 0
+	distro := ""
+	for _, c := range p.CVEs {
+		if c.Fixed {
+			corretti++
+			distro = c.Distro
+		} else {
+			aperti = append(aperti, c)
+		}
+	}
+	sort.SliceStable(aperti, func(i, j int) bool { return aperti[i].Score > aperti[j].Score })
+	t := T("mr_cve_porta_nessuno")
+	col := "placeholder"
+	if len(aperti) > 0 {
+		t = T("mr_cve_porta", len(aperti), aperti[0].ID, fmt.Sprintf("%.1f", aperti[0].Score))
+		col = string(nomeColoreCVE(aperti[0].Severity))
+	}
+	if corretti > 0 {
+		t += "  ·  " + T("mr_cve_porta_corretti", corretti, distro)
+	}
+	vai := pulsanteLieve(T("mr_sez_cve")+" →", func() {
+		st.FonteCVE = audit.KindPorts
+		st.FiltroCVE = fmt.Sprintf("%s %d/%s", h.Address, p.Port, p.Proto)
+		st.avvisa(tCVE)
+		st.vaiPagina("cve")
+	})
+	return container.NewBorder(nil, nil, nil, vai, paragrafo(t, fyne.ThemeColorName(col)))
+}
+
+// scriptPorta: l'uscita degli script NSE, chiusa di serie.
+func scriptPorta(s map[string]string) fyne.CanvasObject {
+	nomi := make([]string, 0, len(s))
+	for k := range s {
+		nomi = append(nomi, k)
+	}
+	sort.Strings(nomi)
+	var b strings.Builder
+	for _, k := range nomi {
+		b.WriteString(k + "\n")
+		for _, l := range strings.Split(strings.TrimSpace(s[k]), "\n") {
+			b.WriteString("  " + strings.TrimRight(l, " ") + "\n")
+		}
+	}
+	g := widget.NewTextGridFromString(strings.TrimRight(b.String(), "\n"))
+	a := widget.NewAccordion(widget.NewAccordionItem("NSE · "+strings.Join(nomi, ", "), container.NewHScroll(g)))
+	return a
+}

@@ -2,6 +2,7 @@
 package i18n
 
 import (
+	"fmt"
 	"os"
 	"path/filepath"
 	"testing"
@@ -53,5 +54,11 @@ func TestLinguaUtente(t *testing.T) {
 	defer Set("en", "")
 	if got := T("cli.form", "y"); got != "sintassi: y" {
 		t.Errorf("lingua utente: %q", got)
+	}
+}
+
+func TestAdatta(t *testing.T) {
+	if g := fmt.Sprintf("%s e %d · %.1f%%", adatta("%s e %d · %.1f%%", []any{3, 4, 2.5})...); g != "3 e 4 · 2.5%" {
+		t.Fatal(g)
 	}
 }

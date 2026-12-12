@@ -1,0 +1,37 @@
+# Morrigan — Guido Cauli <guido.cauli@gmail.com>
+# Compila riga di comando e interfaccia grafica sui tre sistemi principali.
+name: build
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+      - name: Dipendenze di Fyne (Linux)
+        if: runner.os == 'Linux'
+        run: sudo apt-get update && sudo apt-get install -y gcc libgl1-mesa-dev xorg-dev libxkbcommon-dev
+      - name: Test
+        run: go test ./...
+      - name: Riga di comando
+        run: go build -trimpath -o out/ ./cmd/morrigan
+      - name: Interfaccia grafica
+        shell: bash
+        run: |
+          if [ "$RUNNER_OS" = Windows ]; then F="-H windowsgui"; fi
+          go build -trimpath -ldflags "-s -w $F" -o out/ ./cmd/morrigan-gui
+      - uses: actions/upload-artifact@v4
+        with:
+          name: morrigan-${{ runner.os }}
+          path: out/

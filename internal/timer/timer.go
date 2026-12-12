@@ -22,6 +22,8 @@ import (
 	"runtime"
 	"strconv"
 	"strings"
+
+	"github.com/guidocauli/morrigan/internal/i18n"
 )
 
 // Minuti: ogni quanto il timer sveglia Morrigan.
@@ -317,7 +319,7 @@ func dominioMac() string { return "gui/" + strconv.Itoa(os.Getuid()) }
 
 func leggiCrontab() ([]string, error) {
 	if _, err := exec.LookPath("crontab"); err != nil {
-		return nil, errors.New("crontab: not installed")
+		return nil, i18n.Errorf("%s not installed", "crontab")
 	}
 	out, err := exec.Command("crontab", "-l").Output()
 	if err != nil {

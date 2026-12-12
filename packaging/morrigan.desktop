@@ -1,0 +1,14 @@
+[Desktop Entry]
+Type=Application
+Name=Morrigan
+GenericName=Security Auditor
+GenericName[it]=Auditor di sicurezza
+Comment=Security auditor: LAN discovery, port scan, local audit, CVE, history and reports
+Comment[it]=Auditor di sicurezza: scoperta della LAN, port scan, audit locale, CVE, storico e report
+Exec=morrigan-gui
+TryExec=morrigan-gui
+Icon=morrigan
+Terminal=false
+Categories=System;Security;Network;Monitor;
+Keywords=security;audit;nmap;arp;port;scan;cve;sicurezza;porte;rete;
+StartupWMClass=Morrigan

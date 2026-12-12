@@ -11,16 +11,15 @@ import (
 	"errors"
 	"fmt"
 	"os"
-	"os/exec"
 	"os/signal"
 	"path/filepath"
-	"runtime"
 	"strconv"
 	"strings"
 	"syscall"
 
 	"github.com/guidocauli/morrigan/internal/audit"
 	"github.com/guidocauli/morrigan/internal/i18n"
+	"github.com/guidocauli/morrigan/internal/paths"
 )
 
 const auditForm = "networks|tools | arp [NETWORK] | scan TARGET... [--profile discovery|quick|full|footprint|vuln] [--ports P] [--no-cve] | local | [--priv] [--follow] | cve ID [--refresh] [--follow] | cve-key [KEY|--remove] | history | show ID | delete ID | report ID [--html|--json-report] [-o FILE] | known [MAC NAME|--remove MAC] | schedules | schedule-add KIND TARGET --every MIN [--profile P] [--ports P] [--no-notify] | schedule-set ID enabled|notify true|false | schedule-del ID | run-scheduled [ID] | timer [status|install|remove]"
@@ -338,24 +337,4 @@ func auditSintesi(s audit.Summary) string {
 }
 
 // i report vanno in Documenti/Morrigan (xdg-user-dir), altrimenti nella home
-func cartellaReport() string {
-	h, _ := os.UserHomeDir()
-	// Linux e BSD: la cartella Documenti dell'utente secondo XDG
-	if runtime.GOOS != "windows" && runtime.GOOS != "darwin" {
-		if out, err := exec.Command("xdg-user-dir", "DOCUMENTS").Output(); err == nil {
-			if d := strings.TrimSpace(string(out)); d != "" && d != h {
-				return filepath.Join(d, "Morrigan")
-			}
-		}
-	}
-	// Windows e macOS (e chi non ha xdg-user-dir): Documents, se c'è
-	if d := filepath.Join(h, "Documents"); esisteCartella(d) {
-		return filepath.Join(d, "Morrigan")
-	}
-	return filepath.Join(h, "Morrigan")
-}
-
-func esisteCartella(d string) bool {
-	fi, err := os.Stat(d)
-	return err == nil && fi.IsDir()
-}
+func cartellaReport() string { return paths.ReportDir() }

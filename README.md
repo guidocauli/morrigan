@@ -6,6 +6,36 @@ Auditor di sicurezza: scoperta della LAN, port scan, audit della macchina,
 CVE dei servizi (NVD e OSV), storico con i cambiamenti, report HTML e JSON,
 scan programmati. Nato dentro Core:WM, ora è un programma indipendente.
 
+## Interfaccia grafica
+
+    morrigan-gui [--lang it|en] [--scan BERSAGLIO | --arp | --local]
+    morrigan gui                (la stessa, dalla riga di comando)
+
+Sezioni: Rete (dispositivi della LAN, dispositivi noti), Porte (port scan con
+profili, note dell'analisi, CVE di ogni servizio), CVE (filtro e dettaglio),
+Questa macchina (audit locale), Storico (apertura, report HTML e JSON),
+Programmati (scan ripetuti e timer del sistema). Tema Next, font CoreHack Mono.
+
+## Compilazione
+
+    ./build.sh                  riga di comando per tutti i sistemi, GUI per
+                                questo sistema (e per Windows, con mingw-w64)
+    go build ./cmd/morrigan     solo la riga di comando (senza cgo)
+    go build ./cmd/morrigan-gui la GUI (Fyne, serve cgo)
+
+Per la GUI servono un compilatore C e le librerie di OpenGL e X11:
+
+    Debian/Ubuntu   apt install gcc libgl1-mesa-dev xorg-dev libxkbcommon-dev
+    RedHat/Fedora   dnf install gcc libX11-devel libXcursor-devel libXrandr-devel libXinerama-devel mesa-libGL-devel libXi-devel libXxf86vm-devel libxkbcommon-devel
+    Arch            pacman -S gcc libgl libx11 libxcursor libxrandr libxinerama libxi libxkbcommon
+    FreeBSD         pkg install go gcc pkgconf xorgproto libX11 libXcursor libXrandr libXinerama libXi libXxf86vm mesa-libs
+    OpenBSD         pkg_add go (X11 è nel sistema base)
+    macOS           xcode-select --install
+    Windows         gcc di MSYS2 (mingw-w64)
+
+Il workflow `.github/workflows/build.yml` compila e prova tutto su Linux,
+Windows e macOS.
+
 ## Comandi
 
     morrigan [--json] [--lang CODICE] COMANDO

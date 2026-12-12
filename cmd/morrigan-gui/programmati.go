@@ -1,0 +1,209 @@
+// Morrigan — Guido Cauli <guido.cauli@gmail.com> — Licenza GPL-3.0
+//
+// Programmati: il timer del sistema e gli scan da ripetere (scoperta della
+// LAN, port scan, audit locale), con notifica dei cambiamenti.
+
+package main
+
+import (
+	"strconv"
+	"strings"
+
+	"fyne.io/fyne/v2"
+	"fyne.io/fyne/v2/container"
+	"fyne.io/fyne/v2/widget"
+
+	"github.com/guidocauli/morrigan/internal/audit"
+	"github.com/guidocauli/morrigan/internal/timer"
+)
+
+func paginaProgrammati() fyne.CanvasObject {
+	aiuto := paragrafo(T("mr_programmati_aiuto"), "placeholder")
+
+	// --- timer ---
+	timerTesto := paragrafo("", "placeholder")
+	timerBott := pulsanteLieve("", nil)
+	rigaTimer := container.NewBorder(nil, nil, nil, timerBott, timerTesto)
+
+	// --- nuovo scan programmato ---
+	tipi := []string{audit.KindARP, audit.KindPorts, audit.KindLocal}
+	nomiTipi := []string{T("mr_tipo_arp"), T("mr_tipo_ports"), T("mr_tipo_local")}
+	tipo := widget.NewRadioGroup(nomiTipi, nil)
+	tipo.Horizontal = true
+	tipo.Required = true
+	rete := widget.NewSelect(nil, nil)
+	rete.PlaceHolder = T("mr_nessuna_rete")
+	bersaglio := widget.NewEntry()
+	bersaglio.SetPlaceHolder("192.168.1.10 · 10.0.0.0/24")
+	nomiProfili := make([]string, len(profili))
+	for i, p := range profili {
+		nomiProfili[i] = T("mr_profilo_" + p)
+	}
+	profilo := widget.NewSelect(nomiProfili, nil)
+	profilo.SetSelectedIndex(1)
+	porte := widget.NewEntry()
+	porte.SetPlaceHolder("22,80,443")
+	frequenze := audit.Intervals
+	nomiFreq := make([]string, len(frequenze))
+	for i, f := range frequenze {
+		nomiFreq[i] = T("mr_ogni_" + strconv.Itoa(f))
+	}
+	freq := widget.NewRadioGroup(nomiFreq, nil)
+	freq.Horizontal = true
+	freq.Required = true
+	freq.SetSelected(nomiFreq[1])
+	notifica := widget.NewCheck(T("mr_notifica_cambi"), nil)
+	notifica.SetChecked(true)
+
+	campoRete := campo(T("mr_bersaglio"), rete)
+	campoBers := campo(T("mr_bersaglio"), bersaglio)
+	campoProf := campo(T("mr_profilo"), profilo)
+	campoPorte := campo(T("mr_porte_opz"), porte)
+	dettagli := container.NewGridWithColumns(3, campoRete, campoBers, campoProf, campoPorte)
+	scegliTipo := func() string {
+		for i, n := range nomiTipi {
+			if n == tipo.Selected {
+				return tipi[i]
+			}
+		}
+		return audit.KindARP
+	}
+	mostraCampi := func() {
+		k := scegliTipo()
+		vis := func(o fyne.CanvasObject, si bool) {
+			if si {
+				o.Show()
+			} else {
+				o.Hide()
+			}
+		}
+		vis(campoRete, k == audit.KindARP)
+		vis(campoBers, k == audit.KindPorts)
+		vis(campoProf, k == audit.KindPorts)
+		vis(campoPorte, k == audit.KindPorts)
+		vis(dettagli, k != audit.KindLocal)
+		dettagli.Refresh()
+	}
+	tipo.OnChanged = func(string) { mostraCampi() }
+	tipo.SetSelected(nomiTipi[0])
+	aggiungi := pulsante(T("mr_aggiungi"), func() {
+		k := scegliTipo()
+		p := audit.Schedule{Kind: k, Enabled: true, Notify: notifica.Checked, Every: frequenze[1]}
+		for i, n := range nomiFreq {
+			if n == freq.Selected {
+				p.Every = frequenze[i]
+			}
+		}
+		switch k {
+		case audit.KindARP:
+			i := rete.SelectedIndex()
+			if i < 0 || i >= len(st.Reti) {
+				return
+			}
+			p.Target = st.Reti[i].CIDR
+		case audit.KindPorts:
+			p.Target = strings.Join(strings.FieldsFunc(bersaglio.Text, func(r rune) bool { return r == ',' || r == ' ' }), " ")
+			if p.Target == "" {
+				return
+			}
+			p.Profile = profili[max(0, profilo.SelectedIndex())]
+			p.Ports = strings.TrimSpace(porte.Text)
+		}
+		st.salvaProgrammato(p)
+		bersaglio.SetText("")
+	})
+	nuovo := container.NewVBox(titoletto(T("mr_nuovo_programmato")), tipo, dettagli,
+		container.NewBorder(nil, nil, titoletto(T("mr_frequenza")), container.NewHBox(notifica, aggiungi), freq))
+
+	// --- elenco ---
+	elenco := container.NewVBox()
+	inCorso := paragrafo("", "primary")
+	aggiorna := func() {
+		if st.Timer.Installed {
+			impostaParagrafo(timerTesto, T("mr_timer_si", st.Timer.Mechanism, timer.Minuti), "success")
+			timerBott.SetText(T("mr_timer_rimuovi"))
+			timerBott.OnTapped = func() { st.cambiaTimer(false) }
+		} else {
+			impostaParagrafo(timerTesto, T("mr_timer_no", st.Timer.Mechanism), "warning")
+			timerBott.SetText(T("mr_timer_installa"))
+			timerBott.OnTapped = func() { st.cambiaTimer(true) }
+		}
+		voci := make([]string, len(st.Reti))
+		for i, r := range st.Reti {
+			voci[i] = r.Interface + " · " + r.CIDR
+		}
+		rete.Options = voci
+		if rete.SelectedIndex() < 0 && len(voci) > 0 {
+			rete.SetSelectedIndex(0)
+		}
+		rete.Refresh()
+		if st.InCorsoOra {
+			impostaParagrafo(inCorso, T("mr_programmato_in_corso"), "primary")
+		} else {
+			impostaParagrafo(inCorso, "", "primary")
+		}
+		elenco.Objects = nil
+		for _, p := range st.Programmi {
+			elenco.Add(schedaProgrammato(p))
+		}
+		if len(st.Programmi) == 0 {
+			elenco.Add(testo("—", cTestoDim, 0))
+		}
+		elenco.Refresh()
+	}
+	st.ascolta(tProgr, aggiorna)
+	st.ascolta(tBase, aggiorna)
+	aggiorna()
+	mostraCampi()
+	testa := container.NewVBox(aiuto, rigaTimer, widget.NewSeparator(), nuovo, widget.NewSeparator(),
+		titoletto(T("mr_programmati")), inCorso)
+	return container.NewBorder(testa, nil, nil, nil, container.NewVScroll(elenco))
+}
+
+func schedaProgrammato(p audit.Schedule) fyne.CanvasObject {
+	tit := T("mr_tipo_" + p.Kind)
+	if p.Target != "" {
+		tit += " · " + p.Target
+	}
+	if p.Kind == audit.KindPorts {
+		tit += " · " + T("mr_profilo_"+p.Profile)
+		if p.Ports != "" {
+			tit += " · " + p.Ports
+		}
+	}
+	nome := testo(tit, cTesto, 0)
+	ogni := testo(T("mr_ogni_"+strconv.Itoa(p.Every)), cAccento, 0)
+	ultimo := T("mr_mai_eseguito")
+	col := fyne.ThemeColorName("placeholder")
+	if !p.Last.IsZero() {
+		ultimo = T("mr_ultimo_giro", quando(p.Last))
+	}
+	if p.LastErr != "" {
+		ultimo += " · " + T("mr_errore") + ": " + primaRiga(p.LastErr)
+		col = "error"
+	}
+	attivo := widget.NewCheck(T("mr_attivo"), nil)
+	attivo.SetChecked(p.Enabled)
+	attivo.OnChanged = func(v bool) {
+		q := p
+		q.Enabled = v
+		st.salvaProgrammato(q)
+	}
+	notif := widget.NewCheck(T("mr_notifiche"), nil)
+	notif.SetChecked(p.Notify)
+	notif.OnChanged = func(v bool) {
+		q := p
+		q.Notify = v
+		st.salvaProgrammato(q)
+	}
+	ora := pulsanteLieve(T("mr_esegui_ora"), func() { st.eseguiOra(p.ID) })
+	abilita(ora, !st.InCorsoOra)
+	apri := pulsanteLieve(T("mr_apri"), func() { st.apri(p.LastID) })
+	if p.LastID == "" {
+		apri.Hide()
+	}
+	togli := pulsanteLieve(T("mr_elimina"), func() { st.togliProgrammato(p.ID) })
+	destra := container.NewHBox(attivo, notif, ora, apri, togli)
+	sinistra := container.NewVBox(container.NewHBox(nome, ogni), paragrafo(ultimo, col))
+	return container.NewVBox(sfondo(cSuperf, container.NewBorder(nil, nil, nil, destra, sinistra)), widget.NewSeparator())
+}

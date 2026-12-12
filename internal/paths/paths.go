@@ -16,8 +16,10 @@ import (
 	"io"
 	"io/fs"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"runtime"
+	"strings"
 )
 
 func home() string {
@@ -151,4 +153,26 @@ func copia(da, a string) error {
 		return err
 	}
 	return out.Close()
+}
+
+// ReportDir: dove si scrivono i report. Su Linux e BSD la cartella
+// Documenti di XDG, su Windows e macOS Documents; altrimenti la home.
+func ReportDir() string {
+	h, _ := os.UserHomeDir()
+	if runtime.GOOS != "windows" && runtime.GOOS != "darwin" {
+		if out, err := exec.Command("xdg-user-dir", "DOCUMENTS").Output(); err == nil {
+			if d := strings.TrimSpace(string(out)); d != "" && d != h {
+				return filepath.Join(d, "Morrigan")
+			}
+		}
+	}
+	if d := filepath.Join(h, "Documents"); cartella(d) {
+		return filepath.Join(d, "Morrigan")
+	}
+	return filepath.Join(h, "Morrigan")
+}
+
+func cartella(d string) bool {
+	fi, err := os.Stat(d)
+	return err == nil && fi.IsDir()
 }

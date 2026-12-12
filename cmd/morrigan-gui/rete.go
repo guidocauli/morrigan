@@ -1,0 +1,198 @@
+// Morrigan — Guido Cauli <guido.cauli@gmail.com> — Licenza GPL-3.0
+//
+// Rete: scoperta dei dispositivi della LAN, confronto con lo scan
+// precedente, dispositivi noti, port scan di un dispositivo.
+
+package main
+
+import (
+	"fmt"
+	"strings"
+
+	"fyne.io/fyne/v2"
+	"fyne.io/fyne/v2/container"
+	"fyne.io/fyne/v2/dialog"
+	"fyne.io/fyne/v2/widget"
+
+	"github.com/guidocauli/morrigan/internal/audit"
+)
+
+func paginaRete() fyne.CanvasObject {
+	aiuto := paragrafo(T("mr_rete_aiuto"), "placeholder")
+	var reti []audit.Network
+	scelta := widget.NewSelect(nil, nil)
+	scelta.PlaceHolder = T("mr_nessuna_rete")
+	priv := widget.NewCheck(T("mr_con_privilegi"), nil)
+	var scansiona *widget.Button
+	scansiona = pulsante(T("mr_scansiona"), func() {
+		i := scelta.SelectedIndex()
+		if i < 0 || i >= len(reti) {
+			return
+		}
+		st.avvia(audit.Options{Kind: audit.KindARP, Target: reti[i].CIDR, Privileged: priv.Checked})
+	})
+	comandi := container.NewBorder(nil, nil, nil, container.NewHBox(priv, scansiona), scelta)
+
+	sintesi := paragrafo("", "placeholder")
+	erroreScan := paragrafo("", "error")
+	spariti := paragrafo("", "warning")
+
+	larghezze := []float32{130, 150, 0, 210, 190}
+	testa := intestazione(larghezze, "IP", "MAC", T("mr_produttore"), T("mr_nome"), "")
+	var dev []audit.Device
+	nuovi := map[string]bool{}
+	lista := widget.NewList(
+		func() int { return len(dev) },
+		func() fyne.CanvasObject {
+			noto := widget.NewButton("", nil)
+			noto.Importance = widget.LowImportance
+			porte := widget.NewButton(T("mr_porte_di"), nil)
+			porte.Importance = widget.LowImportance
+			return riga(larghezze, cella("", widget.MediumImportance), cella("", widget.MediumImportance), cella("", widget.LowImportance),
+				cella("", widget.MediumImportance), container.NewHBox(noto, porte))
+		},
+		func(i widget.ListItemID, o fyne.CanvasObject) {
+			if i >= len(dev) {
+				return
+			}
+			d := dev[i]
+			c := o.(*fyne.Container).Objects
+			ip, mac, prod, nome := c[0].(*widget.Label), c[1].(*widget.Label), c[2].(*widget.Label), c[3].(*widget.Label)
+			impostaCella(ip, d.IP, widget.MediumImportance)
+			impostaCella(mac, d.MAC, widget.MediumImportance)
+			p := d.Vendor
+			if d.Random {
+				if p != "" {
+					p += " · "
+				}
+				p += T("mr_mac_casuale")
+			}
+			impostaCella(prod, p, widget.LowImportance)
+			switch {
+			case nuovi[d.MAC]:
+				t := T("mr_nuovo")
+				if d.Name != "" {
+					t += " · " + d.Name
+				}
+				impostaCella(nome, t, widget.DangerImportance)
+			case d.Known:
+				t := d.Name
+				if t == "" {
+					t = T("mr_noto")
+				}
+				impostaCella(nome, t, widget.SuccessImportance)
+			default:
+				impostaCella(nome, T("mr_sconosciuto"), widget.WarningImportance)
+			}
+			bott := c[4].(*fyne.Container).Objects
+			noto, porte := bott[0].(*widget.Button), bott[1].(*widget.Button)
+			_, registrato := st.Noti[d.MAC]
+			if d.Known && registrato {
+				noto.SetText(T("mr_dimentica"))
+				noto.OnTapped = func() { st.segnaNoto(d.MAC, "", true) }
+			} else {
+				noto.SetText(T("mr_segna_noto"))
+				noto.OnTapped = func() { chiediNome(d) }
+			}
+			porte.OnTapped = func() {
+				st.BersaglioPorte = d.IP
+				st.avvisa(tPorte)
+				st.vaiPagina(audit.KindPorts)
+			}
+		})
+	vuota := vuoto(T("mr_rete_vuota"))
+	corpo := container.NewStack(container.NewBorder(testa, nil, nil, nil, lista), vuota)
+
+	aggiornaBase := func() {
+		reti = st.Reti
+		voci := make([]string, len(reti))
+		for i, r := range reti {
+			voci[i] = fmt.Sprintf("%s · %s  (%d %s)", r.Interface, r.CIDR, r.Hosts, T("mr_indirizzi"))
+		}
+		scelta.Options = voci
+		if scelta.SelectedIndex() < 0 && len(voci) > 0 {
+			scelta.SetSelectedIndex(0)
+		}
+		scelta.Refresh()
+		pp := st.Privilegi()
+		if !pp {
+			priv.SetChecked(false)
+			priv.Disable()
+		} else {
+			priv.Enable()
+		}
+	}
+	aggiorna := func() {
+		abilita(scansiona, st.Lavoro == nil && len(reti) > 0)
+		s := st.Risultati[audit.KindARP]
+		if s == nil {
+			dev = nil
+			impostaParagrafo(sintesi, "", "placeholder")
+			impostaParagrafo(erroreScan, "", "error")
+			impostaParagrafo(spariti, "", "warning")
+			corpo.Objects[1].Show()
+			corpo.Objects[0].Hide()
+			return
+		}
+		dev = s.Devices
+		nuovi = map[string]bool{}
+		t := T("mr_ultimo", quando(s.Started), s.Target) + " · " + T("mr_n_dispositivi", len(s.Devices))
+		if !s.Privileged {
+			t += " · " + T("mr_non_privilegiato")
+		}
+		gone := ""
+		if c := s.Changes; c == nil {
+			t += " · " + T("mr_primo_scan")
+		} else {
+			t += " · " + T("mr_cambi_rete", len(c.NewDevices), len(c.GoneDevices), len(c.MovedIP))
+			for _, d := range c.NewDevices {
+				nuovi[d.MAC] = true
+			}
+			if len(c.GoneDevices) > 0 {
+				var l []string
+				for _, d := range c.GoneDevices {
+					l = append(l, d.IP+" ("+d.MAC+")")
+				}
+				gone = T("mr_spariti", strings.Join(l, ", "))
+			}
+		}
+		impostaParagrafo(sintesi, t, "placeholder")
+		impostaParagrafo(erroreScan, s.Error, "error")
+		impostaParagrafo(spariti, gone, "warning")
+		if len(dev) == 0 {
+			corpo.Objects[1].(*fyne.Container).Objects[1].(*widget.Label).SetText(T("mr_nessun_dispositivo"))
+			corpo.Objects[1].Show()
+			corpo.Objects[0].Hide()
+		} else {
+			corpo.Objects[1].Hide()
+			corpo.Objects[0].Show()
+		}
+		lista.Refresh()
+	}
+	st.ascolta(tBase, aggiornaBase)
+	st.ascolta(tBase, aggiorna)
+	st.ascolta(tLavoro, aggiorna)
+	st.ascolta(tRisultati, aggiorna)
+	st.ascolta(tNoti, func() { lista.Refresh() })
+	aggiornaBase()
+	aggiorna()
+	testaPagina := container.NewVBox(aiuto, comandi, sintesi, erroreScan, spariti)
+	return container.NewBorder(testaPagina, nil, nil, nil, corpo)
+}
+
+// chiediNome: il nome con cui ricordare un dispositivo noto.
+func chiediNome(d audit.Device) {
+	e := widget.NewEntry()
+	e.SetText(d.Name)
+	e.SetPlaceHolder(d.IP + " · " + d.MAC)
+	dlg := dialog.NewForm(T("mr_segna_noto"), T("mr_salva"), T("mr_annulla"),
+		[]*widget.FormItem{widget.NewFormItem(T("mr_nome"), e)},
+		func(ok bool) {
+			if ok {
+				st.segnaNoto(d.MAC, strings.TrimSpace(e.Text), false)
+			}
+		}, st.win)
+	dlg.Resize(fyne.NewSize(420, 160))
+	dlg.Show()
+	st.win.Canvas().Focus(e)
+}

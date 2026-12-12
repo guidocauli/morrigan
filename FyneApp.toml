@@ -1,0 +1,7 @@
+# Morrigan — Guido Cauli <guido.cauli@gmail.com>
+[Details]
+Icon = "packaging/morrigan.svg"
+Name = "Morrigan"
+ID = "io.github.guidocauli.morrigan"
+Version = "0.1.0"
+Build = 1

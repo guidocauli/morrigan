@@ -192,9 +192,47 @@ func T(key string, args ...any) string {
 		text = key
 	}
 	if len(args) > 0 {
-		return fmt.Sprintf(text, args...)
+		return fmt.Sprintf(text, adatta(text, args)...)
 	}
 	return text
+}
+
+// adatta: i testi dei cataloghi usano %s anche per i numeri (li scrivono
+// così le interfacce in QML): dove il verbo è %s un numero diventa testo.
+func adatta(text string, args []any) []any {
+	var out []any
+	n := 0
+	for i := 0; i < len(text) && n < len(args); i++ {
+		if text[i] != '%' {
+			continue
+		}
+		j := i + 1
+		for j < len(text) && strings.IndexByte("+-# 0123456789.", text[j]) >= 0 {
+			j++
+		}
+		if j >= len(text) {
+			break
+		}
+		if text[j] == '%' {
+			i = j
+			continue
+		}
+		if text[j] == 's' {
+			switch args[n].(type) {
+			case int, int64, int32, uint, uint64, float64, float32:
+				if out == nil {
+					out = append([]any(nil), args...)
+				}
+				out[n] = fmt.Sprint(args[n])
+			}
+		}
+		n++
+		i = j
+	}
+	if out == nil {
+		return args
+	}
+	return out
 }
 
 // E è T che restituisce un errore.
