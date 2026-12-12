@@ -14,14 +14,38 @@ Core:WM, ora è un programma indipendente.
     morrigan-gui [--lang it|en] [--scan BERSAGLIO | --arp | --local]
     morrigan gui                (la stessa, dalla riga di comando)
 
-Sezioni: Rete (dispositivi della LAN, dispositivi noti), Porte (port scan con
-profili, note dell'analisi, CVE di ogni servizio), CVE (filtro e dettaglio),
-Questa macchina (audit locale), Esterno (superficie esterna del perimetro),
-Accessi (accessi e tentativi dai log, mappa, andamento), Storico (apertura,
-report HTML e JSON), Programmati (scan ripetuti, recipe, timer del sistema).
-Tema Next, font CoreHack Mono. Procedure guidate per il primo perimetro (reti
-e ASN proposti dal dominio), le chiavi API (con la prova), le recipe, le fonti
-degli accessi e la conferma dei moduli attivi.
+Le sezioni sono in quattro gruppi:
+
+- Rete locale: Rete (dispositivi della LAN, nuovi e spariti, produttori),
+  Porte (port scan con profili; host, servizi, cambiamenti, statistiche), CVE.
+- Questa macchina: audit locale (rilievi, socket, pacchetti con i CVE, SUID,
+  statistiche) e Log.
+- OSINT: Esterno (superficie esterna del perimetro), Accessi (accessi e
+  tentativi dai log) e Mappa IP.
+- Archivio: Storico (elenco, ricerca, andamento) e Programmati (scan ripetuti,
+  recipe, timer del sistema).
+
+Ogni pagina ha in alto le tessere di sintesi e i risultati in schede, con
+classifiche e grafici. Tema Next, font CoreHack Mono. Procedure guidate per
+il primo perimetro (reti e ASN proposti dal dominio), le chiavi API (con la
+prova), le recipe, le fonti degli accessi e la conferma dei moduli attivi.
+
+**Mappe**: paesi colorati per quantità e un punto per indirizzo (zoom con la
+rotella, trascinamento, nome e valore al passaggio del puntatore, dettaglio
+al clic). Confini Natural Earth 1:50m (pubblico dominio, da world-atlas) e
+nomi dei paesi da i18n-iso-countries (MIT), incorporati nel programma.
+**Mappa IP** localizza gli indirizzi di un elenco, di un file o di uno scan
+(accessi, superficie esterna, port scan, storico): posizione, rete, ASN e
+intestatario, con un database mmdb locale (GeoLite2 o DB-IP Lite City e ASN)
+o con RIPEstat; statistiche per paese, rete e intestatario, esportazione CSV.
+
+**Log**: journal di systemd per servizio (anche journal raccolti in una
+cartella), file di testo (anche `.gz`, con la data dalle righe syslog,
+RFC 3339 e RFC 5424), registro di sistema su macOS (`log show`) e Windows
+(registro eventi). Filtri insieme: servizi, programma, host, priorità,
+periodo, testo incluso ed escluso (anche espressioni regolari, con o senza
+maiuscole). Segui mostra le nuove righe man mano; statistiche per servizio,
+priorità e ora; esportazione in testo.
 
 ## OSINT
 
@@ -124,6 +148,10 @@ Windows e macOS.
     history | show ID | delete ID | report ID [--html|--json-report] [-o FILE]
     known [MAC NOME|--remove MAC]
     schedules | schedule-add … | schedule-set … | schedule-del ID | run-scheduled [ID]
+    geo [IP…|-] [--scan ID]     posizione, rete e ASN degli indirizzi
+    logs [journal|file|system] [--unit U] [--file PERCORSO] [--program P] [--host H]
+         [--priority 0-7|nome] [--since 2h|3d|DATA] [--grep T] [--exclude T]
+         [--regex] [--case] [--boot] [--dir CARTELLA] [--max N] [--follow]
     external PERIMETRO [--modules M,…] [--active]   superficie esterna
     access [FONTE] [--days N]   accessi dai log
     access-config show|save FILE

@@ -35,10 +35,19 @@ func paginaLocale() fyne.CanvasObject {
 	comandi := container.NewHBox(priv, esegui, cveBott)
 	sintesi := paragrafo("", "placeholder")
 	erroreScan := paragrafo("", "error")
-	elenco := container.NewVBox()
-	scorri := container.NewVScroll(elenco)
+	rilievi, pacchetti, socket, suid, stat := container.NewVBox(), container.NewVBox(), container.NewVBox(), container.NewVBox(), container.NewVBox()
+	tCrit, tAtt, tSock, tTutti, tPacc, tSuid := nuovaTessera(T("mr_acc_t_critici")), nuovaTessera(T("mr_est_t_attenzione")), nuovaTessera(T("mr_loc_t_socket")),
+		nuovaTessera(T("mr_loc_t_esposti")), nuovaTessera(T("mr_loc_t_pacchetti_cve")), nuovaTessera("SUID")
+	tabs := schede(
+		container.NewTabItem(T("mr_scheda_rilievi"), scorri(rilievi)),
+		container.NewTabItem(T("mr_loc_scheda_socket"), scorri(socket)),
+		container.NewTabItem(T("mr_loc_scheda_pacchetti"), scorri(pacchetti)),
+		container.NewTabItem("SUID", scorri(suid)),
+		container.NewTabItem(T("mr_log_statistiche"), scorri(stat)),
+	)
+	scorriRis := container.NewBorder(filaTessere(tCrit, tAtt, tSock, tTutti, tPacc, tSuid), nil, nil, nil, tabs)
 	vuota := vuoto(T("mr_locale_vuota"))
-	corpo := container.NewStack(scorri, vuota)
+	corpo := container.NewStack(scorriRis, vuota)
 
 	ultimo := ""
 	aggiorna := func() {
@@ -55,7 +64,7 @@ func paginaLocale() fyne.CanvasObject {
 			impostaParagrafo(sintesi, "", "placeholder")
 			impostaParagrafo(erroreScan, "", "error")
 			vuota.Show()
-			scorri.Hide()
+			scorriRis.Hide()
 			ultimo = ""
 			return
 		}
@@ -90,11 +99,53 @@ func paginaLocale() fyne.CanvasObject {
 			return
 		}
 		ultimo = chiave
-		elenco.Objects = costruisciLocale(s)
-		elenco.Refresh()
+		rilievi.Objects = costruisciRilievi(s)
+		rilievi.Refresh()
+		pacchetti.Objects = costruisciPacchetti(s)
+		pacchetti.Refresh()
+		socket.Objects = costruisciSocket(s)
+		socket.Refresh()
+		suid.Objects = costruisciSuid(s)
+		suid.Refresh()
+		// tessere e statistiche
+		esposti, conCVE := 0, 0
+		perProc, perEsp, perGrav := map[string]int{}, map[string]int{}, map[string]int{}
+		for _, k := range s.Sockets {
+			if k.Exposure == "all" {
+				esposti++
+			}
+			p := k.Process
+			if p == "" {
+				p = "—"
+			}
+			perProc[p]++
+			perEsp[T("mr_esp_"+k.Exposure)]++
+		}
+		for _, k := range s.Packages {
+			for _, c := range k.CVEs {
+				if !c.Fixed {
+					conCVE++
+					break
+				}
+			}
+		}
+		for _, f := range s.Findings {
+			perGrav[T("mr_grav_"+f.Severity)]++
+		}
+		tCrit.Numero(crit, cCritico)
+		tAtt.Numero(att, cAttenzion)
+		tSock.Numero(len(s.Sockets), cAccento)
+		tTutti.Numero(esposti, cAttenzion)
+		tPacc.Numero(conCVE, cCritico)
+		tSuid.Numero(len(s.Suid), cAccento)
+		stat.Objects = []fyne.CanvasObject{
+			colonneDue(classifica(T("mr_loc_per_processo"), ordinaConti(perProc), 15), classifica(T("mr_loc_per_esposizione"), ordinaConti(perEsp), 5)),
+			widget.NewSeparator(), classifica(T("mr_loc_per_gravita"), ordinaConti(perGrav), 5),
+		}
+		stat.Refresh()
 		vuota.Hide()
-		scorri.Show()
-		scorri.ScrollToTop()
+		scorriRis.Show()
+		tabs.SelectIndex(0)
 	}
 	st.ascolta(tBase, aggiorna)
 	st.ascolta(tLavoro, aggiorna)
@@ -104,40 +155,14 @@ func paginaLocale() fyne.CanvasObject {
 	return container.NewBorder(testa, nil, nil, nil, corpo)
 }
 
-func costruisciLocale(s *audit.Scan) []fyne.CanvasObject {
+// costruisciPacchetti: i pacchetti dei servizi con i loro CVE.
+func costruisciPacchetti(s *audit.Scan) []fyne.CanvasObject {
 	var o []fyne.CanvasObject
-	nuovi := map[string]bool{}
-	if s.Changes != nil {
-		for _, f := range s.Changes.NewFindings {
-			nuovi[f.Check+"|"+f.Subject] = true
-		}
-	}
-	// risultati
-	o = append(o, titoletto(T("mr_risultati")))
-	for _, f := range s.Findings {
-		g := testo(T("mr_grav_"+f.Severity), coloreGravita(f.Severity), 11)
-		t := audit.FindingText(f)
-		if nuovi[f.Check+"|"+f.Subject] {
-			t += "  · " + T("mr_nuovo")
-		}
-		o = append(o, container.NewBorder(nil, nil, container.New(&larghezzaFissa{96}, g), nil, paragrafo(t, "foreground")))
-	}
-	// risolti
-	if s.Changes != nil && len(s.Changes.Resolved) > 0 {
-		o = append(o, widget.NewSeparator(), titoletto(T("mr_risolti")))
-		for _, f := range s.Changes.Resolved {
-			o = append(o, paragrafo("✓ "+audit.FindingText(f), "success"))
-		}
-	}
-	// pacchetti dei servizi
-	o = append(o, widget.NewSeparator(), titoletto(T("mr_pacchetti")))
 	if len(s.Packages) == 0 {
-		o = append(o, paragrafo(T("mr_pacchetti_nessuno"), "placeholder"))
+		return []fyne.CanvasObject{paragrafo(T("mr_pacchetti_nessuno"), "placeholder")}
 	}
 	larghezzeP := []float32{260, 0, 0}
-	if len(s.Packages) > 0 {
-		o = append(o, intestazione(larghezzeP, T("mr_pacchetto"), T("mr_programmi"), "CVE"))
-	}
+	o = append(o, intestazione(larghezzeP, T("mr_pacchetto"), T("mr_programmi"), "CVE"))
 	for _, k := range s.Packages {
 		k := k
 		var aperti []audit.CVE
@@ -167,10 +192,16 @@ func costruisciLocale(s *audit.Scan) []fyne.CanvasObject {
 			o = append(o, r)
 		}
 	}
-	// socket in ascolto
-	o = append(o, widget.NewSeparator(), titoletto(T("mr_socket")))
+	if s.CVEChecked.IsZero() {
+		o = append(o, paragrafo(T("mr_cve_mai"), "placeholder"))
+	}
+	return o
+}
+
+// costruisciSocket: i socket in ascolto con il processo e l'esposizione.
+func costruisciSocket(s *audit.Scan) []fyne.CanvasObject {
 	larghezzeS := []float32{70, 260, 0, 160}
-	o = append(o, intestazione(larghezzeS, "PROTO", T("mr_indirizzo"), T("mr_processo"), T("mr_esposizione")))
+	o := []fyne.CanvasObject{intestazione(larghezzeS, "PROTO", T("mr_indirizzo"), T("mr_processo"), T("mr_esposizione"))}
 	for _, k := range s.Sockets {
 		proc := k.Process
 		if k.PID > 0 {
@@ -189,11 +220,14 @@ func costruisciLocale(s *audit.Scan) []fyne.CanvasObject {
 		}
 		o = append(o, riga(larghezzeS, cella(k.Proto, widget.MediumImportance), cella(ind, widget.MediumImportance), cella(proc, widget.MediumImportance), cella(T("mr_esp_"+k.Exposure), imp)))
 	}
-	// SUID
-	if len(s.Suid) > 0 {
-		o = append(o, widget.NewSeparator(), paragrafo(T("mr_suid_conta", len(s.Suid)), "placeholder"))
-		g := widget.NewTextGridFromString(strings.Join(s.Suid, "\n"))
-		o = append(o, widget.NewAccordion(widget.NewAccordionItem(T("mr_suid"), g)))
-	}
 	return o
+}
+
+// costruisciSuid: i file SUID e SGID.
+func costruisciSuid(s *audit.Scan) []fyne.CanvasObject {
+	if len(s.Suid) == 0 {
+		return []fyne.CanvasObject{paragrafo(T("mr_nessun_dato"), "placeholder")}
+	}
+	g := widget.NewTextGridFromString(strings.Join(s.Suid, "\n"))
+	return []fyne.CanvasObject{paragrafo(T("mr_suid_conta", len(s.Suid)), "placeholder"), g}
 }

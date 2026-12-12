@@ -1,5 +1,26 @@
 # Morrigan — modifiche
 
+## In sviluppo
+
+### Interfaccia
+- Menu in gruppi (rete locale, questa macchina, OSINT, archivio); ogni pagina
+  con le tessere di sintesi in alto e i risultati in schede.
+- Rete: cambiamenti e produttori. Porte: servizi raggruppati, cambiamenti,
+  statistiche. Questa macchina: rilievi, socket, pacchetti, SUID e statistiche
+  in schede. Esterno: statistiche e mappa degli indirizzi. Accessi: mappa e
+  statistiche (utenti, indirizzi, paesi, servizi, host). Storico: ricerca,
+  tutti i tipi di scan, andamento dei rilievi e delle dimensioni.
+
+### Mappe e geolocalizzazione
+- Mappa del mondo con i confini dei paesi, paesi colorati per quantità, punti
+  per indirizzo, zoom, trascinamento, fumetto e dettaglio.
+- Pagina Mappa IP e comando `morrigan geo`: posizione, rete, ASN e
+  intestatario da mmdb locale o RIPEstat, statistiche, CSV.
+
+### Log
+- Pagina Log e comando `morrigan logs`: journal per servizio, file di testo,
+  registro di macOS e Windows, filtri multipli, Segui, statistiche.
+
 ## 2026.12.1
 
 Prima release di Morrigan come programma indipendente da Core:WM.

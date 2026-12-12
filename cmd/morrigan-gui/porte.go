@@ -7,7 +7,9 @@ package main
 
 import (
 	"fmt"
+	"net"
 	"sort"
+	"strconv"
 	"strings"
 
 	"fyne.io/fyne/v2"
@@ -90,7 +92,17 @@ func paginaPorte() fyne.CanvasObject {
 	})
 	rigaCVE := container.NewBorder(nil, nil, nil, cveBott, cveTesto)
 	elenco := container.NewVBox()
-	scorri := container.NewVScroll(elenco)
+	scorriHost := container.NewVScroll(container.NewPadded(elenco))
+	servizi, cambi, stat := container.NewVBox(), container.NewVBox(), container.NewVBox()
+	tHost, tAperte, tServ, tCVE, tGravi, tNuove := nuovaTessera(T("mr_porte_t_host")), nuovaTessera(T("mr_porte_t_aperte")), nuovaTessera(T("mr_porte_t_servizi")),
+		nuovaTessera(T("mr_est_t_cve")), nuovaTessera(T("mr_porte_t_gravi")), nuovaTessera(T("mr_porte_t_nuove"))
+	tabs := schede(
+		container.NewTabItem(T("mr_porte_scheda_host"), scorriHost),
+		container.NewTabItem(T("mr_porte_scheda_servizi"), scorri(servizi)),
+		container.NewTabItem(T("mr_rete_scheda_cambi"), scorri(cambi)),
+		container.NewTabItem(T("mr_log_statistiche"), scorri(stat)),
+	)
+	scorri := container.NewBorder(filaTessere(tHost, tAperte, tServ, tCVE, tGravi, tNuove), nil, nil, nil, tabs)
 	vuota := vuoto(T("mr_porte_vuota"))
 	corpo := container.NewStack(scorri, vuota)
 
@@ -150,7 +162,7 @@ func paginaPorte() fyne.CanvasObject {
 		}
 		impostaParagrafo(sintesi, t, "placeholder")
 		impostaParagrafo(erroreScan, strings.TrimSpace(s.Error+"\n"+s.CVEError), "error")
-		impostaParagrafo(chiuse, strings.Join(ch, "\n"), "warning")
+		impostaParagrafo(chiuse, "", "warning")
 		// CVE
 		aperti, gravi := contaCVE(s)
 		if audit.WithCVE(prof) || !s.CVEChecked.IsZero() || prof != audit.ProfileDiscovery {
@@ -196,6 +208,96 @@ func paginaPorte() fyne.CanvasObject {
 		for _, h := range s.Hosts {
 			elenco.Add(schedaHost(h, nuoviHost[h.Address], aperte))
 		}
+		// servizi: porta, servizio e prodotto con gli host che li hanno
+		type chiaveServ struct{ porta, serv, prod string }
+		perServ := map[chiaveServ][]string{}
+		perPorta, perNome, perOS := map[string]int{}, map[string]int{}, map[string]int{}
+		nAperte := 0
+		pubblici := false
+		for _, h := range s.Hosts {
+			if ip := net.ParseIP(h.Address); ip != nil && !ip.IsPrivate() && !ip.IsLoopback() {
+				pubblici = true
+			}
+			if h.OS != "" {
+				perOS[h.OS]++
+			}
+			for _, p := range h.Ports {
+				if p.State != "open" {
+					continue
+				}
+				nAperte++
+				k := chiaveServ{fmt.Sprintf("%d/%s", p.Port, p.Proto), p.Service, strings.TrimSpace(p.Product + " " + p.Version)}
+				perServ[k] = append(perServ[k], h.Address)
+				perPorta[k.porta]++
+				if p.Service != "" {
+					perNome[p.Service]++
+				}
+			}
+		}
+		chiavi := make([]chiaveServ, 0, len(perServ))
+		for k := range perServ {
+			chiavi = append(chiavi, k)
+		}
+		sort.Slice(chiavi, func(i, j int) bool {
+			if len(perServ[chiavi[i]]) != len(perServ[chiavi[j]]) {
+				return len(perServ[chiavi[i]]) > len(perServ[chiavi[j]])
+			}
+			return chiavi[i].porta < chiavi[j].porta
+		})
+		lS := []float32{100, 130, 0, 70, 0}
+		servizi.Objects = []fyne.CanvasObject{intestazione(lS, T("mr_porta"), T("mr_servizio"), T("mr_versione"), "HOST", "")}
+		for _, k := range chiavi {
+			h := perServ[k]
+			servizi.Add(riga(lS, cella(k.porta, widget.MediumImportance), cella(k.serv, widget.MediumImportance), cellaPiccola(k.prod, widget.LowImportance),
+				cella(strconv.Itoa(len(h)), widget.MediumImportance), cellaPiccola(strings.Join(h, " "), widget.LowImportance)))
+		}
+		if len(chiavi) == 0 {
+			servizi.Objects = []fyne.CanvasObject{paragrafo(T("mr_nessuna_porta"), "placeholder")}
+		}
+		servizi.Refresh()
+		// cambiamenti
+		cambi.Objects = nil
+		if c != nil {
+			sez := func(tit string, l []string, imp widget.Importance) {
+				cambi.Add(titoletto(tit))
+				if len(l) == 0 {
+					cambi.Add(paragrafo(T("mr_nessuno"), "placeholder"))
+				}
+				for _, x := range l {
+					cambi.Add(cella(x, imp))
+				}
+			}
+			var ap, cl []string
+			for _, p := range c.OpenedPorts {
+				ap = append(ap, fmt.Sprintf("%s  %d/%s  %s", p.Host, p.Port, p.Proto, p.Service))
+			}
+			for _, p := range c.ClosedPorts {
+				cl = append(cl, fmt.Sprintf("%s  %d/%s  %s", p.Host, p.Port, p.Proto, p.Service))
+			}
+			sez(T("mr_porte_aperte_nuove"), ap, widget.DangerImportance)
+			sez(T("mr_porte_chiuse"), cl, widget.WarningImportance)
+			sez(T("mr_porte_host_nuovi"), c.NewHosts, widget.DangerImportance)
+			sez(T("mr_porte_host_spariti"), c.GoneHosts, widget.WarningImportance)
+			tNuove.Numero(len(c.OpenedPorts), cCritico)
+		} else {
+			cambi.Add(paragrafo(T("mr_primo_scan"), "placeholder"))
+			tNuove.Imposta("—", cTestoDim)
+		}
+		cambi.Refresh()
+		tHost.Numero(len(s.Hosts), cAccento)
+		tAperte.Numero(nAperte, cAccento)
+		tServ.Numero(len(perNome), cAccento)
+		tCVE.Numero(aperti, cAttenzion)
+		tGravi.Numero(gravi, cCritico)
+		stat.Objects = []fyne.CanvasObject{
+			colonneDue(classifica(T("mr_porte_per_porta"), ordinaConti(perPorta), 15), classifica(T("mr_porte_per_servizio"), ordinaConti(perNome), 15)),
+			widget.NewSeparator(), classifica(T("mr_porte_per_os"), ordinaConti(perOS), 10),
+		}
+		if pubblici {
+			stat.Add(container.NewHBox(pulsanteLieve(T("mr_geo_mostra_mappa"), func() { mostraSullaMappa(audit.KindPorts) })))
+		}
+		stat.Refresh()
+		_ = ch
 		if len(s.Hosts) == 0 {
 			l := vuota.(*fyne.Container).Objects[1].(*widget.Label)
 			if s.Error == "" {
@@ -208,7 +310,8 @@ func paginaPorte() fyne.CanvasObject {
 		} else {
 			vuota.Hide()
 			scorri.Show()
-			scorri.ScrollToTop()
+			scorriHost.ScrollToTop()
+			tabs.SelectIndex(0)
 		}
 		elenco.Refresh()
 	}

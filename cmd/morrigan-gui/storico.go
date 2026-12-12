@@ -18,12 +18,15 @@ import (
 )
 
 func paginaStorico() fyne.CanvasObject {
-	tipi := []string{"", audit.KindARP, audit.KindPorts, audit.KindLocal}
-	nomiTipi := []string{T("mr_tutti"), T("mr_tipo_arp"), T("mr_tipo_ports"), T("mr_tipo_local")}
-	filtro := widget.NewRadioGroup(nomiTipi, nil)
-	filtro.Horizontal = true
-	filtro.Required = true
+	tipi := []string{"", audit.KindARP, audit.KindPorts, audit.KindLocal, audit.KindExternal, audit.KindAccess}
+	nomiTipi := []string{T("mr_tutti")}
+	for _, k := range tipi[1:] {
+		nomiTipi = append(nomiTipi, T("mr_tipo_"+k))
+	}
+	filtro := widget.NewSelect(nomiTipi, nil)
 	filtro.SetSelected(nomiTipi[0])
+	cerca := widget.NewEntry()
+	cerca.SetPlaceHolder(T("mr_storico_cerca"))
 
 	var mostrati []audit.Summary
 	larghezze := []float32{140, 150, 200, 0, 250}
@@ -68,7 +71,13 @@ func paginaStorico() fyne.CanvasObject {
 			}
 		})
 	vuota := vuoto(T("mr_storico_vuoto"))
-	corpo := container.NewStack(container.NewBorder(testa, nil, nil, nil, lista), vuota)
+	tScan, tErr, tProg, tSett := nuovaTessera(T("mr_storico_t_scan")), nuovaTessera(T("mr_storico_t_errori")), nuovaTessera(T("mr_storico_t_programmati")), nuovaTessera(T("mr_storico_t_7g"))
+	andamento := container.NewVBox()
+	tabs := schede(
+		container.NewTabItem(T("mr_storico_elenco"), container.NewBorder(testa, nil, nil, nil, lista)),
+		container.NewTabItem(T("mr_scheda_andamento"), scorri(andamento)),
+	)
+	corpo := container.NewStack(container.NewBorder(filaTessere(tScan, tErr, tProg, tSett), nil, nil, nil, tabs), vuota)
 	aggiorna := func() {
 		tipo := ""
 		for i, n := range nomiTipi {
@@ -77,11 +86,30 @@ func paginaStorico() fyne.CanvasObject {
 			}
 		}
 		mostrati = mostrati[:0]
+		f := strings.ToLower(strings.TrimSpace(cerca.Text))
 		for _, s := range st.Storico {
-			if tipo == "" || s.Kind == tipo {
+			if (tipo == "" || s.Kind == tipo) && (f == "" || strings.Contains(strings.ToLower(s.Target+" "+s.ID), f)) {
 				mostrati = append(mostrati, s)
 			}
 		}
+		nErr, nProg, nSett := 0, 0, 0
+		for _, s := range mostrati {
+			if s.Error != "" {
+				nErr++
+			}
+			if s.Scheduled {
+				nProg++
+			}
+			if time.Since(s.Started) < 7*24*time.Hour {
+				nSett++
+			}
+		}
+		tScan.Numero(len(mostrati), cAccento)
+		tErr.Numero(nErr, cCritico)
+		tProg.Numero(nProg, cAccento)
+		tSett.Numero(nSett, cAccento)
+		andamento.Objects = costruisciAndamentoStorico(mostrati, tipo)
+		andamento.Refresh()
 		if len(mostrati) == 0 {
 			vuota.Show()
 			corpo.Objects[0].Hide()
@@ -92,9 +120,66 @@ func paginaStorico() fyne.CanvasObject {
 		lista.Refresh()
 	}
 	filtro.OnChanged = func(string) { aggiorna() }
+	cerca.OnChanged = func(string) { aggiorna() }
 	st.ascolta(tStorico, aggiorna)
 	aggiorna()
-	return container.NewBorder(filtro, nil, nil, nil, corpo)
+	barra := container.NewBorder(nil, nil, container.New(&larghezzaFissa{220}, filtro), nil, cerca)
+	return container.NewBorder(container.NewVBox(barra, widget.NewSeparator()), nil, nil, nil, corpo)
+}
+
+// costruisciAndamentoStorico: rilievi e dimensione negli scan (dal più
+// vecchio), al massimo gli ultimi 60.
+func costruisciAndamentoStorico(l []audit.Summary, tipo string) []fyne.CanvasObject {
+	if len(l) < 2 {
+		return []fyne.CanvasObject{paragrafo(T("mr_storico_pochi"), "placeholder")}
+	}
+	n := min(len(l), 60)
+	var ril, dim [][2]float64
+	var et []string
+	for i := n - 1; i >= 0; i-- {
+		s := l[i]
+		if s.Error != "" {
+			continue
+		}
+		ril = append(ril, [2]float64{float64(s.Warning), float64(s.Critical)})
+		d := 0
+		switch s.Kind {
+		case audit.KindARP:
+			d = s.Devices
+		case audit.KindPorts:
+			d = s.OpenPorts
+		case audit.KindExternal:
+			d = s.Names
+		case audit.KindAccess:
+			d = s.Events
+		case audit.KindLocal:
+			d = s.CVEs
+		}
+		dim = append(dim, [2]float64{float64(d), 0})
+		et = append(et, s.Started.Local().Format("01-02"))
+	}
+	// più scan nello stesso giorno: anche l'ora
+	for i := 1; i < len(et); i++ {
+		if et[i] == et[i-1] {
+			et = et[:0]
+			for k := n - 1; k >= 0; k-- {
+				if l[k].Error == "" {
+					et = append(et, l[k].Started.Local().Format("01-02 15:04"))
+				}
+			}
+			break
+		}
+	}
+	ogni := max(1, len(et)/12)
+	o := []fyne.CanvasObject{titoletto(T("mr_storico_andamento_rilievi")),
+		legendaPunti(cAttenzion, T("mr_est_t_attenzione"), cCritico, T("mr_acc_t_critici")),
+		graficoColori(ril, et, ogni, cAttenzion, cCritico)}
+	if tipo != "" {
+		o = append(o, widget.NewSeparator(), titoletto(T("mr_storico_dim_"+tipo)), graficoColori(dim, et, ogni, cAccento, cCritico))
+	} else {
+		o = append(o, paragrafo(T("mr_storico_scegli_tipo"), "placeholder"))
+	}
+	return o
 }
 
 // riepilogo di uno scan dello storico, con il colore del più grave.
@@ -113,6 +198,12 @@ func riepilogo(s audit.Summary) (string, widget.Importance) {
 			p = append(p, T("mr_sintesi_note", s.Notes))
 			col = widget.WarningImportance
 		}
+	case audit.KindExternal:
+		p = append(p, T("mr_sintesi_esterno", s.Names, s.Critical, s.Warning))
+		col = coloreRiepilogo(s)
+	case audit.KindAccess:
+		p = append(p, T("mr_sintesi_accessi", s.Events, s.Critical, s.Warning))
+		col = coloreRiepilogo(s)
 	case audit.KindLocal:
 		p = append(p, T("mr_sintesi_locale", s.Critical, s.Warning))
 		if s.Warning > 0 {
@@ -138,3 +229,13 @@ func riepilogo(s audit.Summary) (string, widget.Importance) {
 }
 
 func durataSec(s float64) string { return durata(time.Duration(s * float64(time.Second))) }
+
+func coloreRiepilogo(s audit.Summary) widget.Importance {
+	switch {
+	case s.Critical > 0:
+		return widget.DangerImportance
+	case s.Warning > 0:
+		return widget.WarningImportance
+	}
+	return widget.LowImportance
+}

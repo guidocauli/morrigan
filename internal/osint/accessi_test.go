@@ -213,3 +213,49 @@ func contaOK(l []audit.DayCount) int {
 	}
 	return n
 }
+
+func TestGeoIP(t *testing.T) {
+	dir := t.TempDir()
+	t.Setenv("MORRIGAN_CONFIG", dir)
+	t.Setenv("MORRIGAN_CACHE", filepath.Join(dir, "cache"))
+	ripe := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch {
+		case strings.Contains(r.URL.Path, "maxmind-geo-lite"):
+			fmt.Fprint(w, `{"data":{"located_resources":[{"locations":[{"country":"IT","city":"Bari","latitude":41.1,"longitude":16.8}]}]}}`)
+		case strings.Contains(r.URL.Path, "network-info"):
+			fmt.Fprint(w, `{"data":{"asns":["137"],"prefix":"193.204.0.0/15"}}`)
+		case strings.Contains(r.URL.Path, "as-overview"):
+			fmt.Fprint(w, `{"data":{"holder":"GARR"}}`)
+		default:
+			http.NotFound(w, r)
+		}
+	}))
+	defer ripe.Close()
+	Basi["ripestat"] = ripe.URL
+	pause["ripestat"] = 0
+	ips := IndirizziDaTesto("193.205.33.14, 10.0.0.1\n[2001:db8::1] testo 193.205.33.14 999.1.1.1")
+	if len(ips) != 3 {
+		t.Fatalf("dal testo: %v", ips)
+	}
+	var l []GeoIP
+	for _, ip := range ips {
+		l = append(l, GeoIP{IP: ip})
+	}
+	fonti, err := Geolocalizza(context.Background(), dir, l, nil)
+	if err != nil || fonti == "" {
+		t.Fatalf("%v %s", err, fonti)
+	}
+	if l[0].Country != "IT" || l[0].ASN != 137 || l[0].Holder != "GARR" || l[0].Prefix != "193.204.0.0/15" || l[0].Lat == 0 {
+		t.Errorf("pubblico: %+v", l[0])
+	}
+	if !l[1].Private || l[1].Country != "" {
+		t.Errorf("privato: %+v", l[1])
+	}
+	s := &audit.Scan{Access: &audit.Access{Events: []audit.AccessEvent{
+		{IP: "193.205.33.14", OK: true, User: "guido", Host: "h"}, {IP: "193.205.33.14"}, {IP: "203.0.113.9"}}},
+		External: &audit.External{Names: []audit.Name{{Name: "www.example.it", A: []string{"203.0.113.9"}}}}}
+	d := IndirizziDaScan(s)
+	if len(d) != 2 || d[0].OK != 1 || d[0].Failed != 1 || d[1].Count != 2 || d[1].Names[0] != "www.example.it" {
+		t.Errorf("dallo scan: %+v", d)
+	}
+}

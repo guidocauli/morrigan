@@ -2,3 +2,5 @@
 /morrigan
 /morrigan-gui
 *.exe
+cmd/morrigan-gui/morrigan-gui
+cmd/morrigan/morrigan

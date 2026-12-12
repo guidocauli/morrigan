@@ -7,6 +7,7 @@
 package main
 
 import (
+	"context"
 	"fmt"
 	"sort"
 	"strconv"
@@ -26,12 +27,12 @@ func paginaEsterno() fyne.CanvasObject {
 	aiuto := paragrafo(T("mr_esterno_aiuto"), "placeholder")
 	sceltaPer := widget.NewSelect(nil, nil)
 	sceltaPer.PlaceHolder = T("mr_per_nessuno")
-	modifica := pulsanteLieve(T("mr_per_modifica"), func() {
+	modifica := pulsanteLieve(T("mr_modifica"), func() {
 		if p := st.perimetro(st.PerimetroScelto); p != nil {
 			procPerimetro(p)
 		}
 	})
-	nuovo := pulsanteLieve(T("mr_per_nuovo"), func() { procPerimetro(nil) })
+	nuovo := pulsanteLieve(T("mr_nuovo_breve"), func() { procPerimetro(nil) })
 	nessunaRec := T("mr_rec_nessuna")
 	sceltaRec := widget.NewSelect(nil, nil)
 	attivi := widget.NewCheck(T("mr_moduli_attivi"), nil)
@@ -91,10 +92,13 @@ func paginaEsterno() fyne.CanvasObject {
 	importa := pulsanteLieve(T("mr_importa"), importaConfig)
 	nuovaRec := pulsanteLieve(T("mr_rec_nuova"), procRecipe)
 
-	riga1 := container.NewBorder(nil, nil, nil, container.NewHBox(modifica, nuovo), campo(T("mr_perimetro"), sceltaPer))
-	riga2 := container.NewBorder(nil, nil, nil, container.NewHBox(nuovaRec, avvia), campo(T("mr_recipe"), sceltaRec))
+	// perimetro e recipe affiancati, Avvia a destra
+	riga1 := container.NewBorder(nil, nil, nil, container.NewVBox(layout.NewSpacer(), avvia),
+		container.NewGridWithColumns(2,
+			container.NewBorder(nil, nil, nil, container.NewVBox(layout.NewSpacer(), container.NewHBox(modifica, nuovo)), campo(T("mr_perimetro"), sceltaPer)),
+			container.NewBorder(nil, nil, nil, container.NewVBox(layout.NewSpacer(), nuovaRec), campo(T("mr_recipe"), sceltaRec))))
 	strumenti := container.NewHBox(layout.NewSpacer(), chiavi, esporta, importa)
-	comandi := container.NewVBox(riga1, riga2, avanzate)
+	comandi := container.NewVBox(riga1, avanzate)
 
 	// --- risultati ---
 	sintesi := paragrafo("", "placeholder")
@@ -161,9 +165,52 @@ func paginaEsterno() fyne.CanvasObject {
 		}
 	})
 	testaNomi := intestazione([]float32{0, 220, 160, 110, 100}, T("mr_nome"), T("mr_indirizzi"), T("mr_fonti"), T("mr_zona"), "")
-	scorri := func(o fyne.CanvasObject) fyne.CanvasObject { return container.NewVScroll(o) }
-	schede := container.NewAppTabs(
+	// mappa degli indirizzi: si localizzano a richiesta (fonti esterne)
+	geoP := nuovoPannelloGeo(true)
+	geoStato := paragrafo(T("mr_est_geo_invito"), "placeholder")
+	geoBarra := widget.NewProgressBar()
+	geoBarra.Hide()
+	var geoBott *widget.Button
+	invitoBox := container.NewVBox(geoStato, geoBarra)
+	invito := container.NewCenter(container.New(&larghezzaFissa{520}, invitoBox))
+	geoBox := container.NewStack(geoP.box, invito)
+	geoP.box.Hide()
+	geoBott = pulsante(T("mr_geo_localizza"), func() {
+		s := st.Risultati[audit.KindExternal]
+		if s == nil {
+			return
+		}
+		l := osint.IndirizziDaScan(s)
+		if len(l) == 0 {
+			impostaParagrafo(geoStato, T("mr_geo_nessun_ip"), "warning")
+			return
+		}
+		geoBott.Disable()
+		geoBarra.SetValue(0)
+		geoBarra.Show()
+		impostaParagrafo(geoStato, T("mr_geo_in_corso", len(l)), "placeholder")
+		id := s.ID
+		localizza(context.Background(), s.Target, l, geoBarra.SetValue, func(e *esitoGeo) {
+			cacheGeoMu.Lock()
+			cacheGeo[id] = e
+			cacheGeoMu.Unlock()
+			geoBott.Enable()
+			geoBarra.Hide()
+			if cur := st.Risultati[audit.KindExternal]; cur != nil && cur.ID == id {
+				geoP.Mostra(e)
+				invito.Hide()
+				geoP.box.Show()
+			}
+		})
+	})
+	invitoBox.Add(container.NewCenter(geoBott))
+	statistiche := container.NewVBox()
+	tNomi, tOmbra, tEsposti, tCVE, tCrit, tAtt := nuovaTessera(T("mr_est_t_nomi")), nuovaTessera(T("mr_est_t_ombra")), nuovaTessera(T("mr_est_t_esposti")),
+		nuovaTessera(T("mr_est_t_cve")), nuovaTessera(T("mr_acc_t_critici")), nuovaTessera(T("mr_est_t_attenzione"))
+	schede := schede(
 		container.NewTabItem(T("mr_scheda_rilievi"), scorri(rilievi)),
+		container.NewTabItem(T("mr_scheda_mappa"), geoBox),
+		container.NewTabItem(T("mr_log_statistiche"), scorri(statistiche)),
 		container.NewTabItem(T("mr_scheda_nomi"), container.NewBorder(testaNomi, nil, nil, nil, listaNomi)),
 		container.NewTabItem(T("mr_mod_exposure"), scorri(esposti)),
 		container.NewTabItem(T("mr_mod_mail"), scorri(posta)),
@@ -174,7 +221,8 @@ func paginaEsterno() fyne.CanvasObject {
 	primo := container.NewCenter(container.NewVBox(paragrafo(T("mr_primo_perimetro"), "foreground"),
 		container.NewCenter(pulsante(T("mr_per_crea_primo"), func() { procPerimetro(nil) }))))
 	vuota := vuoto(T("mr_esterno_vuota"))
-	corpo := container.NewStack(schede, vuota, primo)
+	risultati := container.NewBorder(filaTessere(tNomi, tOmbra, tEsposti, tCVE, tCrit, tAtt), nil, nil, nil, schede)
+	corpo := container.NewStack(risultati, vuota, primo)
 
 	ultimo := ""
 	aggiornaOSINT := func() {
@@ -234,7 +282,7 @@ func paginaEsterno() fyne.CanvasObject {
 		if len(st.Perimetri) == 0 && s == nil {
 			primo.Show()
 			vuota.Hide()
-			schede.Hide()
+			risultati.Hide()
 			impostaParagrafo(sintesi, "", "placeholder")
 			return
 		}
@@ -243,7 +291,7 @@ func paginaEsterno() fyne.CanvasObject {
 			impostaParagrafo(sintesi, "", "placeholder")
 			impostaParagrafo(erroreScan, "", "error")
 			vuota.Show()
-			schede.Hide()
+			risultati.Hide()
 			ultimo = ""
 			return
 		}
@@ -282,8 +330,55 @@ func paginaEsterno() fyne.CanvasObject {
 		fughe.Refresh()
 		moduli.Objects = costruisciModuli(e)
 		moduli.Refresh()
+		// tessere e statistiche
+		ombra, cve := 0, 0
+		fonti, emittenti, porte, titolari := map[string]int{}, map[string]int{}, map[string]int{}, map[string]int{}
+		for _, n := range e.Names {
+			if n.InZone != nil && !*n.InZone {
+				ombra++
+			}
+			for _, f := range n.Sources {
+				fonti[f]++
+			}
+			for _, x := range n.Issuers {
+				emittenti[x]++
+			}
+		}
+		for _, x := range e.Exposed {
+			cve += len(x.Vulns)
+			for _, p := range x.Ports {
+				porte[strconv.Itoa(p)]++
+			}
+		}
+		for _, n := range e.Networks {
+			titolari[strings.TrimSpace("AS"+strconv.Itoa(n.ASN)+" "+n.Holder)]++
+		}
+		tNomi.Numero(len(e.Names), cAccento)
+		tOmbra.Numero(ombra, cAttenzion)
+		tEsposti.Numero(len(e.Exposed), cAccento)
+		tCVE.Numero(cve, cCritico)
+		tCrit.Numero(c, cCritico)
+		tAtt.Numero(a, cAttenzion)
+		statistiche.Objects = []fyne.CanvasObject{
+			colonneDue(classifica(T("mr_est_per_fonte"), ordinaConti(fonti), 10), classifica(T("mr_est_per_emittente"), ordinaConti(emittenti), 10)),
+			widget.NewSeparator(),
+			colonneDue(classifica(T("mr_est_per_porta"), ordinaConti(porte), 15), classifica(T("mr_geo_per_titolare"), ordinaConti(titolari), 10)),
+		}
+		statistiche.Refresh()
+		cacheGeoMu.Lock()
+		eg := cacheGeo[s.ID]
+		cacheGeoMu.Unlock()
+		if eg != nil {
+			geoP.Mostra(eg)
+			invito.Hide()
+			geoP.box.Show()
+		} else {
+			impostaParagrafo(geoStato, T("mr_est_geo_invito"), "placeholder")
+			geoP.box.Hide()
+			invito.Show()
+		}
 		vuota.Hide()
-		schede.Show()
+		risultati.Show()
 		schede.SelectIndex(0)
 	}
 	st.ascolta(tOSINT, aggiornaOSINT)

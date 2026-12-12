@@ -33,6 +33,7 @@ var version = "dev"
 // una sezione della finestra
 type sezione struct {
 	id, chiave string
+	gruppo     string // titolo del gruppo nel menu
 	crea       func() fyne.CanvasObject
 	pagina     fyne.CanvasObject
 	voce       *widget.Button
@@ -110,14 +111,16 @@ func preparaLingua(lingua string) {
 
 func finestra(azione, bersaglio string) fyne.CanvasObject {
 	sezioni := []*sezione{
-		{id: audit.KindARP, chiave: "mr_sez_rete", crea: paginaRete},
-		{id: audit.KindPorts, chiave: "mr_sez_porte", crea: paginaPorte},
-		{id: "cve", chiave: "mr_sez_cve", crea: paginaCVE},
-		{id: audit.KindLocal, chiave: "mr_sez_locale", crea: paginaLocale},
-		{id: audit.KindExternal, chiave: "mr_sez_esterno", crea: paginaEsterno},
-		{id: audit.KindAccess, chiave: "mr_sez_accessi", crea: paginaAccessi},
-		{id: "history", chiave: "mr_sez_storico", crea: paginaStorico},
-		{id: "schedules", chiave: "mr_sez_programmati", crea: paginaProgrammati},
+		{id: audit.KindARP, chiave: "mr_sez_rete", crea: paginaRete, gruppo: "mr_gruppo_rete"},
+		{id: audit.KindPorts, chiave: "mr_sez_porte", crea: paginaPorte, gruppo: "mr_gruppo_rete"},
+		{id: "cve", chiave: "mr_sez_cve", crea: paginaCVE, gruppo: "mr_gruppo_rete"},
+		{id: audit.KindLocal, chiave: "mr_sez_locale", crea: paginaLocale, gruppo: "mr_gruppo_macchina"},
+		{id: "logs", chiave: "mr_sez_log", crea: paginaLog, gruppo: "mr_gruppo_macchina"},
+		{id: audit.KindExternal, chiave: "mr_sez_esterno", crea: paginaEsterno, gruppo: "mr_gruppo_osint"},
+		{id: audit.KindAccess, chiave: "mr_sez_accessi", crea: paginaAccessi, gruppo: "mr_gruppo_osint"},
+		{id: "geo", chiave: "mr_sez_geo", crea: paginaGeo, gruppo: "mr_gruppo_osint"},
+		{id: "history", chiave: "mr_sez_storico", crea: paginaStorico, gruppo: "mr_gruppo_archivio"},
+		{id: "schedules", chiave: "mr_sez_programmati", crea: paginaProgrammati, gruppo: "mr_gruppo_archivio"},
 	}
 	contenuto := container.NewStack()
 	attiva := ""
@@ -149,8 +152,16 @@ func finestra(azione, bersaglio string) fyne.CanvasObject {
 	titolo.TextStyle.Bold = true
 	sotto := paragrafo(T("mr_sottotitolo"), "placeholder")
 	menu := container.NewVBox(container.NewPadded(titolo), sotto, widget.NewSeparator())
+	gruppo := ""
 	for _, s := range sezioni {
 		s := s
+		// i gruppi del menu: un titoletto prima della prima voce di ognuno
+		if s.gruppo != gruppo {
+			gruppo = s.gruppo
+			g := testo(T(gruppo), cTestoDim, 10)
+			g.TextStyle.Bold = true
+			menu.Add(container.NewPadded(g))
+		}
 		s.voce = widget.NewButton(T(s.chiave), func() { vai(s.id) })
 		s.voce.Alignment = widget.ButtonAlignLeading
 		s.voce.Importance = widget.LowImportance

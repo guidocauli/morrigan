@@ -32,6 +32,7 @@ func cmdAudit(dir string, args []string) error {
 			fmt.Println(i18n.Sprintf("Morrigan %s — Guido Cauli <guido.cauli@gmail.com>", version))
 			fmt.Println(i18n.T("cli.form", auditForm))
 			fmt.Println(i18n.T("cli.form", osintForm))
+			fmt.Println(i18n.T("cli.form", geoForm))
 			return nil
 		}
 	}

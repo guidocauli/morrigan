@@ -65,6 +65,8 @@ type stato struct {
 	Ricette         []osint.Recipe
 	StatiRicette    map[string]osint.StatoRecipe
 	PerimetroScelto string
+	// Mappa IP: l'origine chiesta da un'altra pagina (-1: nessuna)
+	GeoOrigine int
 
 	mu        sync.Mutex
 	ascolto   map[string][]func()
@@ -76,10 +78,11 @@ var st *stato
 func nuovoStato(a fyne.App, dir string) *stato {
 	return &stato{
 		dir: dir, app: a,
-		Risultati: map[string]*audit.Scan{},
-		Noti:      map[string]string{},
-		FonteCVE:  audit.KindPorts,
-		ascolto:   map[string][]func(){},
+		Risultati:  map[string]*audit.Scan{},
+		GeoOrigine: -1,
+		Noti:       map[string]string{},
+		FonteCVE:   audit.KindPorts,
+		ascolto:    map[string][]func(){},
 	}
 }
 
@@ -96,6 +99,7 @@ const (
 	tPorte     = "porte"
 	tCVE       = "cve"
 	tOSINT     = "osint" // perimetri, recipe, chiavi, fonti degli accessi
+	tGeo       = "geo"   // richiesta di mostrare uno scan sulla Mappa IP
 )
 
 func (s *stato) ascolta(argomento string, f func()) {

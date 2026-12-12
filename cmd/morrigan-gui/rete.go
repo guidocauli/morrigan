@@ -100,8 +100,18 @@ func paginaRete() fyne.CanvasObject {
 				st.vaiPagina(audit.KindPorts)
 			}
 		})
+	tDisp, tNuovi, tSconosc, tConosc, tCas, tSpariti := nuovaTessera(T("mr_rete_t_dispositivi")), nuovaTessera(T("mr_rete_t_nuovi")),
+		nuovaTessera(T("mr_rete_t_sconosciuti")), nuovaTessera(T("mr_rete_t_noti")), nuovaTessera(T("mr_rete_t_casuali")), nuovaTessera(T("mr_rete_t_spariti"))
+	produttori := container.NewVBox()
+	cambi := container.NewVBox()
+	tabs := schede(
+		container.NewTabItem(T("mr_rete_scheda_dispositivi"), container.NewBorder(testa, nil, nil, nil, lista)),
+		container.NewTabItem(T("mr_rete_scheda_cambi"), scorri(cambi)),
+		container.NewTabItem(T("mr_rete_scheda_produttori"), scorri(produttori)),
+	)
+	risultati := container.NewBorder(filaTessere(tDisp, tNuovi, tSconosc, tConosc, tCas, tSpariti), nil, nil, nil, tabs)
 	vuota := vuoto(T("mr_rete_vuota"))
-	corpo := container.NewStack(container.NewBorder(testa, nil, nil, nil, lista), vuota)
+	corpo := container.NewStack(risultati, vuota)
 
 	aggiornaBase := func() {
 		reti = st.Reti
@@ -159,7 +169,67 @@ func paginaRete() fyne.CanvasObject {
 		impostaParagrafo(sintesi, t, "placeholder")
 		impostaParagrafo(erroreScan, s.Error, "error")
 		impostaParagrafo(spariti, gone, "warning")
-		if len(dev) == 0 {
+		// tessere, produttori, cambiamenti
+		sconosc, noti, cas := 0, 0, 0
+		perProd := map[string]int{}
+		for _, d := range s.Devices {
+			switch {
+			case d.Known:
+				noti++
+			case !nuovi[d.MAC]:
+				sconosc++
+			}
+			if d.Random {
+				cas++
+			}
+			p := d.Vendor
+			if p == "" {
+				p = T("mr_sconosciuto")
+				if d.Random {
+					p = T("mr_mac_casuale")
+				}
+			}
+			perProd[p]++
+		}
+		nSpariti := 0
+		cambi.Objects = nil
+		if c := s.Changes; c != nil {
+			nSpariti = len(c.GoneDevices)
+			sezione := func(tit string, l []string, imp widget.Importance) {
+				cambi.Add(titoletto(tit))
+				if len(l) == 0 {
+					cambi.Add(paragrafo(T("mr_nessuno"), "placeholder"))
+				}
+				for _, x := range l {
+					cambi.Add(cella(x, imp))
+				}
+			}
+			var a, b, m []string
+			for _, d := range c.NewDevices {
+				a = append(a, strings.TrimSpace(d.IP+"  "+d.MAC+"  "+d.Vendor))
+			}
+			for _, d := range c.GoneDevices {
+				b = append(b, strings.TrimSpace(d.IP+"  "+d.MAC+"  "+d.Vendor))
+			}
+			for _, x := range c.MovedIP {
+				m = append(m, strings.TrimSpace(x.IP+"  "+x.MAC+"  "+x.Vendor))
+			}
+			sezione(T("mr_rete_t_nuovi"), a, widget.DangerImportance)
+			sezione(T("mr_rete_t_spariti"), b, widget.WarningImportance)
+			sezione(T("mr_rete_ip_cambiati"), m, widget.MediumImportance)
+		} else {
+			cambi.Add(paragrafo(T("mr_primo_scan"), "placeholder"))
+		}
+		cambi.Refresh()
+		tDisp.Numero(len(s.Devices), cAccento)
+		tNuovi.Numero(len(nuovi), cCritico)
+		tSconosc.Numero(sconosc, cAttenzion)
+		tConosc.Numero(noti, cOK)
+		tCas.Numero(cas, cAccento)
+		tSpariti.Numero(nSpariti, cAttenzion)
+		produttori.Objects = []fyne.CanvasObject{classifica(T("mr_rete_per_produttore"), ordinaConti(perProd), 30)}
+		produttori.Refresh()
+		if len(dev) == 0 && s.Changes == nil {
 			corpo.Objects[1].(*fyne.Container).Objects[1].(*widget.Label).SetText(T("mr_nessun_dispositivo"))
 			corpo.Objects[1].Show()
 			corpo.Objects[0].Hide()

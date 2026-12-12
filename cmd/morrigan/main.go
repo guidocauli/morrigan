@@ -87,6 +87,12 @@ func run(dir string, args []string) error {
 		case "timer":
 			return cmdTimer(args[1:])
 		}
+		switch args[0] {
+		case "geo":
+			return cmdGeo(dir, args)
+		case "logs":
+			return cmdLogs(args)
+		}
 		if comandiOSINT[args[0]] {
 			return cmdOSINT(dir, args)
 		}

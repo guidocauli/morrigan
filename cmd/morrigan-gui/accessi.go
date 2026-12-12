@@ -50,7 +50,6 @@ func paginaAccessi() fyne.CanvasObject {
 	erroreScan := paragrafo("", "error")
 	rilievi := container.NewVBox()
 	andamento := container.NewVBox()
-	mappa := container.NewVBox()
 	fontiBox := container.NewVBox()
 
 	// eventi: lista con filtro
@@ -108,16 +107,43 @@ func paginaAccessi() fyne.CanvasObject {
 	testaEventi := container.NewVBox(container.NewBorder(nil, nil, soloOK, nil, filtro),
 		intestazione(larg, T("mr_quando"), T("mr_esito"), T("mr_utente"), T("mr_servizio"), "IP", T("mr_luogo")))
 
-	scorri := func(o fyne.CanvasObject) fyne.CanvasObject { return container.NewVScroll(o) }
-	schede := container.NewAppTabs(
+	// la mappa: paesi per eventi, un punto per indirizzo (verde: almeno un
+	// accesso riuscito, magenta: solo tentativi)
+	carta := nuovaMappa()
+	carta.testoValore = func(_ string, v float64) string { return T("mr_acc_n_eventi", int(v)) }
+	var perIP map[string]*osint.GeoIP
+	carta.alTocco = func(paese string, punti []PuntoMappa) {
+		var l []osint.GeoIP
+		for _, p := range punti {
+			if x, ok := p.Dati.(osint.GeoIP); ok {
+				l = append(l, x)
+			}
+		}
+		if len(l) == 0 && paese != "" {
+			for _, x := range perIP {
+				if x.Country == paese {
+					l = append(l, *x)
+				}
+			}
+			sort.Slice(l, func(i, j int) bool { return l[i].Count > l[j].Count })
+		}
+		if len(l) > 0 {
+			dettaglioGeo(l)
+		}
+	}
+	statistiche := container.NewVBox()
+	tEv, tOK, tKO, tIP, tPaesi, tCrit := nuovaTessera(T("mr_acc_t_eventi")), nuovaTessera(T("mr_acc_t_riusciti")), nuovaTessera(T("mr_acc_t_falliti")),
+		nuovaTessera(T("mr_acc_t_ip")), nuovaTessera(T("mr_geo_paesi")), nuovaTessera(T("mr_acc_t_critici"))
+	schede := schede(
 		container.NewTabItem(T("mr_scheda_rilievi"), scorri(rilievi)),
+		container.NewTabItem(T("mr_scheda_mappa"), vistaMappa(carta, legendaPunti(cOK, T("mr_geo_con_accessi"), cCritico, T("mr_geo_solo_falliti")))),
+		container.NewTabItem(T("mr_log_statistiche"), scorri(statistiche)),
 		container.NewTabItem(T("mr_scheda_andamento"), scorri(andamento)),
-		container.NewTabItem(T("mr_scheda_mappa"), scorri(mappa)),
 		container.NewTabItem(T("mr_scheda_eventi"), container.NewBorder(testaEventi, nil, nil, nil, lista)),
 		container.NewTabItem(T("mr_acc_fonti"), scorri(fontiBox)),
 	)
 	vuota := vuoto(T("mr_accessi_vuota"))
-	corpo := container.NewStack(schede, vuota)
+	corpo := container.NewStack(container.NewBorder(filaTessere(tEv, tOK, tKO, tIP, tPaesi, tCrit), nil, nil, nil, schede), vuota)
 
 	aggiornaFonti := func() {
 		c, err := osint.LoadAccessConfig(st.dir)
@@ -148,7 +174,7 @@ func paginaAccessi() fyne.CanvasObject {
 			impostaParagrafo(sintesi, "", "placeholder")
 			impostaParagrafo(erroreScan, "", "error")
 			vuota.Show()
-			schede.Hide()
+			corpo.Objects[0].Hide()
 			ultimo = ""
 			return
 		}
@@ -181,15 +207,89 @@ func paginaAccessi() fyne.CanvasObject {
 		rilievi.Refresh()
 		andamento.Objects = costruisciAndamento(ac)
 		andamento.Refresh()
-		mappa.Objects = costruisciMappa(ac)
-		mappa.Refresh()
+		// per indirizzo, per paese, per utente, per servizio, per host
+		perIP = map[string]*osint.GeoIP{}
+		paesi, utentiOK, ipKO, servizi, host := map[string]float64{}, map[string]int{}, map[string]int{}, map[string]int{}, map[string]int{}
+		nOK, nKO := 0, 0
+		for _, ev := range ac.Events {
+			x := perIP[ev.IP]
+			if x == nil {
+				x = &osint.GeoIP{IP: ev.IP, Country: ev.Country, City: ev.City, Lat: ev.Lat, Lon: ev.Lon}
+				perIP[ev.IP] = x
+			}
+			x.Count++
+			if ev.OK {
+				x.OK++
+				nOK++
+				utentiOK[ev.User]++
+				if len(x.Names) < 20 && !contiene(x.Names, ev.User+"@"+ev.Host) {
+					x.Names = append(x.Names, ev.User+"@"+ev.Host)
+				}
+			} else {
+				x.Failed++
+				nKO++
+				ipKO[ev.IP]++
+			}
+			if ev.Country != "" {
+				paesi[ev.Country]++
+			}
+			servizi[strings.TrimSpace(ev.Service+" "+ev.Method)]++
+			host[ev.Host]++
+		}
+		var punti []PuntoMappa
+		perPaese := map[string]int{}
+		for _, x := range perIP {
+			if x.Country != "" {
+				perPaese[x.Country] = int(paesi[x.Country])
+			}
+			if x.Lat == 0 && x.Lon == 0 {
+				continue
+			}
+			col := cCritico
+			if x.OK > 0 {
+				col = cOK
+			}
+			et := x.IP + " · " + strings.Trim(x.City+", "+nomePaese(x.Country), ", ") + " · " + T("mr_geo_ok_ko", x.OK, x.Failed)
+			punti = append(punti, PuntoMappa{Lat: x.Lat, Lon: x.Lon, Peso: x.Count, Colore: col, Etichetta: et, Dati: *x})
+		}
+		carta.ImpostaDati(paesi, punti)
+		carta.Vista(0, 15, 1)
+		tEv.Numero(len(ac.Events), cAccento)
+		tOK.Numero(nOK, cOK)
+		tKO.Numero(nKO, cCritico)
+		tIP.Numero(len(perIP), cAccento)
+		tPaesi.Numero(len(paesi), cAccento)
+		tCrit.Numero(c, cCritico)
+		nomiPaesi := ordinaConti(perPaese)
+		for i := range nomiPaesi {
+			nomiPaesi[i].Nome = nomePaese(nomiPaesi[i].Nome) + " (" + nomiPaesi[i].Nome + ")"
+		}
+		ipL := ordinaConti(ipKO)
+		for i := range ipL {
+			if x := perIP[ipL[i].Nome]; x != nil && x.Country != "" {
+				ipL[i].Nome += " · " + x.Country
+			}
+			ipL[i].Imp = widget.DangerImportance
+		}
+		utL := ordinaConti(utentiOK)
+		for i := range utL {
+			utL[i].Imp = widget.SuccessImportance
+		}
+		statistiche.Objects = []fyne.CanvasObject{
+			colonneDue(classifica(T("mr_acc_top_utenti"), utL, 15), classifica(T("mr_acc_top_ip"), ipL, 15)),
+			widget.NewSeparator(),
+			colonneDue(classifica(T("mr_acc_per_paese"), nomiPaesi, 15), classifica(T("mr_acc_top_servizi"), ordinaConti(servizi), 15)),
+			widget.NewSeparator(),
+			classifica(T("mr_acc_top_host"), ordinaConti(host), 15),
+		}
+		statistiche.Refresh()
 		fontiBox.Objects = costruisciFonti(ac)
 		fontiBox.Refresh()
 		tutti = ac.Events
 		filtra()
 		lista.Refresh()
 		vuota.Hide()
-		schede.Show()
+		corpo.Objects[0].Show()
 		schede.SelectIndex(0)
 	}
 	st.ascolta(tOSINT, aggiornaFonti)
@@ -258,7 +358,7 @@ func (b *barre) Layout(o []fyne.CanvasObject, dim fyne.Size) {
 		return
 	}
 	passo := dim.Width / float32(n)
-	larg := passo * 0.7
+	larg := min(passo*0.7, 48) // poche colonne: non diventano blocchi
 	for i, v := range b.valori {
 		x := float32(i)*passo + (passo-larg)/2
 		hKo := float32(v[1]/b.max) * dim.Height
@@ -274,13 +374,18 @@ func (b *barre) Layout(o []fyne.CanvasObject, dim fyne.Size) {
 func (b *barre) MinSize([]fyne.CanvasObject) fyne.Size { return fyne.NewSize(200, 140) }
 
 func grafico(valori [][2]float64, etichette []string, ogni int) fyne.CanvasObject {
+	return graficoColori(valori, etichette, ogni, cOK, cCritico)
+}
+
+// graficoColori: colonne in pila, sopra (valore 0) e sotto (valore 1) con i loro colori.
+func graficoColori(valori [][2]float64, etichette []string, ogni int, sopra, sotto color.Color) fyne.CanvasObject {
 	b := &barre{valori: valori}
 	var o []fyne.CanvasObject
 	for _, v := range valori {
 		if s := v[0] + v[1]; s > b.max {
 			b.max = s
 		}
-		o = append(o, canvas.NewRectangle(cCritico), canvas.NewRectangle(cOK))
+		o = append(o, canvas.NewRectangle(sotto), canvas.NewRectangle(sopra))
 	}
 	area := container.New(b, o...)
 	// etichette sotto, una ogni «ogni»
@@ -330,18 +435,6 @@ func costruisciAndamento(a *audit.Access) []fyne.CanvasObject {
 	return o
 }
 
-// mappaLayout: punti su una proiezione equirettangolare (2:1) con la
-// griglia ogni 30°.
-type mappaLayout struct {
-	punti []puntoMappa
-	n     int // oggetti della griglia prima dei punti
-}
-
-type puntoMappa struct {
-	lat, lon float64
-	r        float32
-}
-
 // quota: una barra orizzontale sottile lunga frac della larghezza.
 type quota struct{ frac float32 }
 
@@ -357,126 +450,6 @@ func (q *quota) MinSize([]fyne.CanvasObject) fyne.Size { return fyne.NewSize(40,
 
 func barraQuota(frac float64) fyne.CanvasObject {
 	return container.New(&quota{float32(frac)}, canvas.NewRectangle(cSuperf), canvas.NewRectangle(cAccento))
-}
-
-func (m *mappaLayout) area(dim fyne.Size) (float32, float32, float32, float32) {
-	w, h := dim.Width, dim.Width/2
-	if h > dim.Height {
-		h, w = dim.Height, dim.Height*2
-	}
-	return (dim.Width - w) / 2, (dim.Height - h) / 2, w, h
-}
-
-func (m *mappaLayout) Layout(o []fyne.CanvasObject, dim fyne.Size) {
-	x0, y0, w, h := m.area(dim)
-	o[0].Move(fyne.NewPos(x0, y0))
-	o[0].Resize(fyne.NewSize(w, h))
-	k := 1
-	for lon := -150; lon <= 150; lon += 30 {
-		x := x0 + float32(lon+180)/360*w
-		o[k].Move(fyne.NewPos(x, y0))
-		o[k].Resize(fyne.NewSize(0, h))
-		k++
-	}
-	for lat := -60; lat <= 60; lat += 30 {
-		y := y0 + float32(90-lat)/180*h
-		o[k].Move(fyne.NewPos(x0, y))
-		o[k].Resize(fyne.NewSize(w, 0))
-		k++
-	}
-	for i, p := range m.punti {
-		x := x0 + float32(p.lon+180)/360*w
-		y := y0 + float32(90-p.lat)/180*h
-		o[m.n+2*i].Move(fyne.NewPos(x-p.r, y-p.r))
-		o[m.n+2*i].Resize(fyne.NewSize(2*p.r, 2*p.r))
-		et := o[m.n+2*i+1]
-		et.Move(fyne.NewPos(x+p.r+2, y-et.MinSize().Height/2))
-		et.Resize(et.MinSize())
-	}
-}
-
-func (m *mappaLayout) MinSize([]fyne.CanvasObject) fyne.Size { return fyne.NewSize(480, 240) }
-
-func costruisciMappa(a *audit.Access) []fyne.CanvasObject {
-	type luogo struct {
-		lat, lon float64
-		ok, ko   int
-		paese    string
-	}
-	luoghi := map[string]*luogo{}
-	for _, ev := range a.Events {
-		if ev.Lat == 0 && ev.Lon == 0 {
-			continue
-		}
-		k := strconv.FormatFloat(math.Round(ev.Lat), 'f', 0, 64) + "," + strconv.FormatFloat(math.Round(ev.Lon), 'f', 0, 64)
-		l := luoghi[k]
-		if l == nil {
-			l = &luogo{lat: ev.Lat, lon: ev.Lon, paese: ev.Country}
-			luoghi[k] = l
-		}
-		if ev.OK {
-			l.ok++
-		} else {
-			l.ko++
-		}
-	}
-	var o []fyne.CanvasObject
-	if len(luoghi) > 0 {
-		m := &mappaLayout{}
-		ogg := []fyne.CanvasObject{canvas.NewRectangle(cSuperf)}
-		for i := 0; i < 11+5; i++ {
-			l := canvas.NewLine(cLinea)
-			l.StrokeWidth = 1
-			ogg = append(ogg, l)
-		}
-		m.n = len(ogg)
-		// prima i falliti, poi i riusciti sopra
-		chiavi := make([]string, 0, len(luoghi))
-		for k := range luoghi {
-			chiavi = append(chiavi, k)
-		}
-		sort.Slice(chiavi, func(i, j int) bool { return luoghi[chiavi[i]].ok < luoghi[chiavi[j]].ok })
-		for _, k := range chiavi {
-			l := luoghi[k]
-			col := cCritico
-			if l.ok > 0 {
-				col = cOK
-			}
-			c := canvas.NewCircle(color.NRGBA{col.R, col.G, col.B, 0xb0})
-			r := float32(3 + 2*math.Log2(float64(l.ok+l.ko)+1))
-			m.punti = append(m.punti, puntoMappa{l.lat, l.lon, r})
-			ogg = append(ogg, c, testo(l.paese, cTestoDim, 9))
-		}
-		o = append(o, legenda(), container.New(m, ogg...))
-	}
-	// per paese
-	if len(a.ByCountry) > 0 {
-		type pc struct {
-			p string
-			n int
-		}
-		var l []pc
-		tot := 0
-		for p, n := range a.ByCountry {
-			l = append(l, pc{p, n})
-			tot += n
-		}
-		sort.Slice(l, func(i, j int) bool { return l[i].n > l[j].n })
-		o = append(o, widget.NewSeparator(), titoletto(T("mr_acc_per_paese")))
-		for i, x := range l {
-			if i >= 30 {
-				break
-			}
-			o = append(o, riga([]float32{60, 80, 0}, cella(x.p, widget.MediumImportance), cella(strconv.Itoa(x.n), widget.LowImportance),
-				barraQuota(float64(x.n)/float64(l[0].n))))
-		}
-	} else if len(luoghi) == 0 {
-		o = append(o, paragrafo(T("mr_acc_nessuna_posizione"), "placeholder"))
-	}
-	if a.GeoDB != "" {
-		o = append(o, cellaPiccola(T("mr_acc_geodb_usato", a.GeoDB), widget.LowImportance))
-	}
-	return o
 }
 
 func costruisciFonti(a *audit.Access) []fyne.CanvasObject {
