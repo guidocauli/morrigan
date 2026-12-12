@@ -192,6 +192,13 @@ Facoltativi per l'OSINT: `dnstwist` (domini simili, `pipx install dnstwist`),
 `subfinder` (sottodomini), un database mmdb GeoLite2 o DB-IP Lite City
 (posizione degli accessi; senza, si usa RIPEstat).
 
+### Icona degli eseguibili Windows
+
+Le risorse (icona, versione, manifest) sono in `cmd/*/winres/` e già
+compilate nei file `rsrc_windows_*.syso`, che `go build` include da solo.
+Con `go-winres` (`go install github.com/tc-hib/go-winres@latest`) `build.sh`
+e il workflow della release le rigenerano con la versione della release.
+
 ### Rilasci
 
 Le release su GitHub hanno un pacchetto per sistema: Linux amd64 e arm64

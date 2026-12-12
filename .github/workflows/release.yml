@@ -62,6 +62,11 @@ jobs:
             cp packaging/io.github.guidocauli.morrigan.desktop packaging/morrigan.svg packaging/morrigan.png "out/$P/"
             ;;
           windows-*)
+            # icona e versione negli eseguibili (risorse .syso rigenerate con la versione del tag)
+            go install github.com/tc-hib/go-winres@latest
+            for d in morrigan morrigan-gui; do
+              (cd cmd/$d && "$(go env GOPATH)/bin/go-winres" make --in winres/winres.json --arch amd64,arm64 --out rsrc --product-version "$V" --file-version "$V")
+            done
             CGO_ENABLED=0 go build -trimpath -ldflags "$L" -o "out/$P/morrigan.exe" ./cmd/morrigan
             go build -trimpath -ldflags "$L -H windowsgui" -o "out/$P/morrigan-gui.exe" ./cmd/morrigan-gui
             ;;

@@ -16,6 +16,17 @@ V=${1:-$(git describe --tags --always 2>/dev/null || sed -n 's/^Version = "\(.*\
 L="-s -w -X main.version=$V"
 rm -rf dist && mkdir -p dist
 
+# icona e versione degli eseguibili Windows: con go-winres (go install
+# github.com/tc-hib/go-winres@latest) le risorse si rigenerano con la versione
+# di una release; altrimenti restano quelle nel repository
+W=$(command -v go-winres || echo "$(go env GOPATH)/bin/go-winres")
+NV=$(echo "$V" | sed 's/^v//')
+if [ -x "$W" ] && echo "$NV" | grep -Eq '^[0-9]+(\.[0-9]+){1,3}$'; then
+	for d in morrigan morrigan-gui; do
+		(cd "cmd/$d" && "$W" make --in winres/winres.json --arch amd64,arm64 --out rsrc --product-version "$NV" --file-version "$NV")
+	done
+fi
+
 for t in linux/amd64 linux/arm64 windows/amd64 windows/arm64 darwin/amd64 darwin/arm64 \
          freebsd/amd64 freebsd/arm64 openbsd/amd64 openbsd/arm64 netbsd/amd64; do
 	os=${t%/*}; arch=${t#*/}; ext=; [ "$os" = windows ] && ext=.exe
