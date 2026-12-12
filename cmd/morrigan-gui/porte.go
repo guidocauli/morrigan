@@ -170,6 +170,17 @@ func paginaPorte() fyne.CanvasObject {
 		if chiave == ultimo {
 			return
 		}
+		// uno scan aperto (o appena fatto) ripropone i suoi parametri se il
+		// campo del bersaglio è vuoto
+		if strings.TrimSpace(bersaglio.Text) == "" {
+			bersaglio.SetText(s.Target)
+			porte.SetText(s.Ports)
+			for i, p := range profili {
+				if p == prof {
+					profilo.SetSelected(nomiProfili[i])
+				}
+			}
+		}
 		ultimo = chiave
 		elenco.Objects = nil
 		aperte := map[string]bool{}
