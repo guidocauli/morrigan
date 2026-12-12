@@ -625,7 +625,10 @@ else
 fi
 info sorgente "$SRC"
 
-VERSIONE=$(git -C "$SRC" describe --tags --always 2>/dev/null || echo dev)
+# versione: MORRIGAN_BUILD_VERSION, poi il tag git, poi FyneApp.toml (sorgenti
+# da un archivio, senza git)
+VERSIONE=${MORRIGAN_BUILD_VERSION:-$(git -C "$SRC" describe --tags --always 2>/dev/null || sed -n 's/^Version = "\(.*\)"/\1/p' "$SRC/FyneApp.toml" 2>/dev/null)}
+[ -n "$VERSIONE" ] || VERSIONE=dev
 OUT=$(mktemp -d)
 LDF="-s -w -X main.version=$VERSIONE"
 passo compilo morrigan "$VERSIONE"

@@ -195,11 +195,11 @@ func Servi(ctx context.Context, o OpzioniServer) error {
 // locale: sul socket Unix non serve il token.
 func (s *server) locale(h http.Handler) http.Handler { return h }
 
-// conToken: Authorization: Bearer TOKEN (o ?token= per l'interfaccia web
-// solo sulla pagina iniziale, che lo mette poi nelle richieste).
+// conToken: Authorization: Bearer TOKEN per tutto /v1/.
 func (s *server) conToken(h http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if r.URL.Path == "/" || strings.HasPrefix(r.URL.Path, "/static/") {
+		// il token serve per l'API; la pagina web (statica, senza dati) no
+		if !strings.HasPrefix(r.URL.Path, "/v1/") {
 			h.ServeHTTP(w, r)
 			return
 		}
@@ -492,9 +492,11 @@ func (s *server) avvia(w http.ResponseWriter, r *http.Request) {
 			scriviErrore(w, 400, err)
 			return
 		}
-	case q.Kind == audit.KindAccess, q.Kind == audit.KindPorts, q.Kind == audit.KindLocal, q.Kind == audit.KindARP:
+	case q.Kind == audit.KindAccess:
 	default:
-		scriviErrore(w, 400, i18n.Errorf("unknown scan type: %s (arp, ports, local, external, access)", q.Kind))
+		// dall'API solo superficie esterna (nel perimetro), accessi e recipe:
+		// niente port scan su bersagli qualsiasi
+		scriviErrore(w, 400, i18n.Errorf("the API runs only external, access and recipes (kind %s)", q.Kind))
 		return
 	}
 	b := make([]byte, 6)
@@ -503,6 +505,18 @@ func (s *server) avvia(w http.ResponseWriter, r *http.Request) {
 	c := &corsa{ID: hex.EncodeToString(b), Kind: q.Kind, Recipe: q.Recipe, Target: q.Perimeter + q.Target, State: "running", Started: time.Now(), annulla: annulla}
 	s.mu.Lock()
 	s.corse[c.ID] = c
+	// si tengono le ultime 100 esecuzioni finite
+	if len(s.corse) > 100 {
+		var vecchia *corsa
+		for _, x := range s.corse {
+			if x.State != "running" && (vecchia == nil || x.Started.Before(vecchia.Started)) {
+				vecchia = x
+			}
+		}
+		if vecchia != nil {
+			delete(s.corse, vecchia.ID)
+		}
+	}
 	s.mu.Unlock()
 	avanza := func(p float64, t string) {
 		s.mu.Lock()

@@ -1,0 +1,38 @@
+# Morrigan — modifiche
+
+## 2026.12.1
+
+Prima release di Morrigan come programma indipendente da Core:WM.
+
+### Programma indipendente e multipiattaforma
+- Riga di comando (`morrigan`) e interfaccia grafica Fyne (`morrigan-gui`) per
+  Linux, FreeBSD, OpenBSD, NetBSD, macOS e Windows.
+- Installatori con le dipendenze: `install.sh` (apt, dnf/yum con EPEL, pacman,
+  zypper, apk, xbps, pkg, pkg_add, pkgin, Homebrew; Go ufficiale se serve) e
+  `install.ps1` (winget); prove automatiche su Linux, macOS e Windows.
+- Timer degli scan programmati: systemd, cron, launchd, Utilità di pianificazione.
+- Privilegi per sistema: pkexec, doas, sudo, finestra della password di macOS,
+  amministratore su Windows.
+- Audit locale anche su BSD, macOS (SIP, Gatekeeper, FileVault) e Windows (UAC,
+  RDP, SMBv1, Defender, firewall, account).
+- Icona dell'app su macOS, voce di menu con l'app_id giusto su Wayland.
+
+### OSINT
+- Perimetri (domini, reti, ASN, esclusioni, CA attese, zone da DNSDesk o file).
+- Superficie esterna: sottodomini (Certificate Transparency, subfinder), DNS
+  (CNAME orfani, CAA, DNSSEC, jolly, AXFR), reti e ASN (RIPEstat), posta (SPF,
+  DMARC, DKIM, MTA-STS, TLS-RPT, BIMI, liste nere), esposizione (InternetDB,
+  Censys), TLS e web, domini simili (dnstwist), violazioni (Have I Been Pwned).
+- Confronto con le zone gestite e con l'inventario; ogni rilievo con «cosa fare».
+- Accessi dai log (journal, syslog, OPNsense, Wazuh, Windows) con posizione,
+  utenti di FreeIPA e regole contro gli accessi abusivi.
+- Recipe ripetibili e programmabili, con notifica, report e webhook.
+- Esportazione e importazione `.morrigan`, schemi JSON dei formati.
+- API locale REST (socket Unix o TCP con token e TLS) e interfaccia web.
+- Report HTML con andamento dei rilievi, grafici e controlli ISO/IEC 27001.
+
+### Correzioni
+- Riferimenti dei CVE senza doppioni; CVE di Ubuntu corretti a monte esclusi
+  con l'aggiornamento dei dati.
+- Interfaccia: colonne, paragrafi vuoti, testi con numeri, pulsanti che
+  restavano spenti.

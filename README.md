@@ -2,9 +2,12 @@
 
 Morrigan — Guido Cauli <guido.cauli@gmail.com>
 
-Auditor di sicurezza: scoperta della LAN, port scan, audit della macchina,
-CVE dei servizi (NVD e OSV), storico con i cambiamenti, report HTML e JSON,
-scan programmati. Nato dentro Core:WM, ora è un programma indipendente.
+Auditor di sicurezza e OSINT: scoperta della LAN, port scan, audit della
+macchina, CVE dei servizi (NVD e OSV), superficie esterna dell'organizzazione
+(sottodomini, DNS, reti, posta, esposizione, TLS, domini simili, violazioni),
+accessi abusivi dai log, storico con i cambiamenti, report HTML e JSON con le
+evidenze ISO/IEC 27001, recipe e scan programmati, API locale. Nato dentro
+Core:WM, ora è un programma indipendente.
 
 ## Interfaccia grafica
 
@@ -13,8 +16,56 @@ scan programmati. Nato dentro Core:WM, ora è un programma indipendente.
 
 Sezioni: Rete (dispositivi della LAN, dispositivi noti), Porte (port scan con
 profili, note dell'analisi, CVE di ogni servizio), CVE (filtro e dettaglio),
-Questa macchina (audit locale), Storico (apertura, report HTML e JSON),
-Programmati (scan ripetuti e timer del sistema). Tema Next, font CoreHack Mono.
+Questa macchina (audit locale), Esterno (superficie esterna del perimetro),
+Accessi (accessi e tentativi dai log, mappa, andamento), Storico (apertura,
+report HTML e JSON), Programmati (scan ripetuti, recipe, timer del sistema).
+Tema Next, font CoreHack Mono. Procedure guidate per il primo perimetro (reti
+e ASN proposti dal dominio), le chiavi API (con la prova), le recipe, le fonti
+degli accessi e la conferma dei moduli attivi.
+
+## OSINT
+
+Morrigan analizza solo ciò che è dichiarato in un **perimetro**: domini, reti,
+ASN, esclusioni, CA attese, zone DNS da confrontare (DNSDesk/`dnsadm` o file
+di zona). I moduli **passivi** interrogano solo fonti pubbliche; quelli
+**attivi** (TLS e web, trasferimento di zona) si connettono agli host del
+perimetro e vanno confermati una volta per perimetro. Niente indagini sulle
+persone: delle violazioni si vedono solo le caselle del dominio e i conteggi.
+
+| Modulo | Fonti | Cosa cerca |
+| --- | --- | --- |
+| Sottodomini | Cert Spotter, crt.sh, subfinder | nomi nei certificati, CA non attese |
+| DNS | risolutore del sistema | CNAME orfani (takeover), nomi spariti, IP privati pubblicati, CAA, DNSSEC, jolly, AXFR (attivo) |
+| Reti e ASN | RIPEstat | prefissi annunciati e non dichiarati, nomi ospitati fuori dalle reti |
+| Posta | DNS, HTTPS | SPF, DMARC, DKIM, MTA-STS, TLS-RPT, BIMI, liste nere |
+| Esposizione | Shodan InternetDB, Censys (chiave) | porte, servizi, CVE, confronto con il port scan interno |
+| TLS e web (attivo) | connessione diretta | certificati, versioni e cifrari, HSTS, intestazioni |
+| Domini simili | dnstwist | varianti registrate, con server di posta |
+| Violazioni | Have I Been Pwned (chiave) | caselle del dominio in violazioni note |
+
+Ogni rilievo ha il suo «cosa fare»; i nomi trovati si confrontano con le zone
+gestite (host ombra, DNS non allineato) e con l'inventario.
+
+**Accessi**: accessi riusciti e tentativi da journal, file syslog/rsyslog
+(anche `.gz`), OPNsense, Wazuh (`alerts.json`) e registro Sicurezza di
+Windows; posizione degli indirizzi da un database mmdb (GeoLite2 o DB-IP Lite
+City, cercato nei posti soliti) o da RIPEstat; utenti confrontati con FreeIPA
+(`ipa user-find`) o con un file. Regole: raffiche di tentativi, tentativi
+seguiti da un accesso, utenti sconosciuti, accessi diretti dell'amministratore,
+paesi e ore insolite, spostamenti impossibili.
+
+**Recipe**: scan ripetibili (scopo, perimetro, moduli, frequenza, notifica,
+report, webhook); le predefinite sono `new-domain`, `weekly-mail`, `exposure`
+e `ssh-access`. Perimetri e recipe si esportano e importano in un pacchetto
+`.morrigan` (le chiavi API non ne fanno mai parte); gli schemi JSON dei
+formati si scrivono con `morrigan schemas CARTELLA`.
+
+**API locale** (`morrigan serve`): REST su un socket Unix dell'utente e, a
+richiesta, su una porta TCP con un token (`api-token` nella configurazione;
+TLS obbligatorio fuori da 127.0.0.1). Con `--web` serve anche un'interfaccia
+web. Percorsi: `/v1/perimeters`, `/v1/recipes`, `/v1/runs`, `/v1/scans`
+(`/report`), `/v1/findings`, `/v1/modules`, `/v1/keys` (solo lo stato),
+`/v1/schemas/NOME`, `/v1/export`, `/v1/import`.
 
 ## Installazione
 
@@ -73,8 +124,19 @@ Windows e macOS.
     history | show ID | delete ID | report ID [--html|--json-report] [-o FILE]
     known [MAC NOME|--remove MAC]
     schedules | schedule-add … | schedule-set … | schedule-del ID | run-scheduled [ID]
+    external PERIMETRO [--modules M,…] [--active]   superficie esterna
+    access [FONTE] [--days N]   accessi dai log
+    access-config show|save FILE
+    perimeter list|show|save FILE|add NOME --domain D [--network N] [--asn N]|delete
+    recipe list|show|save FILE|delete|run NOME [--perimeter P]
+    modules [PERIMETRO] | keys | key set FONTE CHIAVE | key remove FONTE
+    export FILE [--perimeter P] [--recipe R] | import FILE [--yes] | schemas CARTELLA
+    serve [--socket PERCORSO] [--tcp INDIRIZZO --cert FILE --key FILE] [--web]
     gui                         l'interfaccia grafica
     version
+
+Le chiavi API si possono dare anche con le variabili `MORRIGAN_KEY_CENSYS`,
+`MORRIGAN_KEY_HIBP` e `MORRIGAN_KEY_CERTSPOTTER`.
 
 ## Cartelle
 
@@ -111,9 +173,10 @@ arm64). Lo scan delle porte usa nmap; il resto cambia da un sistema all'altro:
 | macOS | arp-scan, oppure nmap + `arp -an` | netstat + lsof | firewall delle applicazioni | finestra della password di sistema | Centro notifiche |
 | Windows | nmap (con Npcap) + `arp -a` | netstat + tasklist | Windows Defender Firewall | Morrigan avviato come amministratore | notifiche di Windows |
 
-I controlli del kernel (sysctl) e le regole del firewall sono per ora solo
-su Linux; i file SUID si confrontano con i pacchetti su Linux e FreeBSD e
-con il sistema base su macOS, OpenBSD e NetBSD.
+I controlli del kernel (sysctl) valgono su Linux, sui BSD e su macOS; su
+macOS anche SIP, Gatekeeper e FileVault; su Windows account, UAC, desktop
+remoto, SMBv1, Defender e firewall. I file SUID si confrontano con i
+pacchetti su Linux e FreeBSD e con il sistema base su macOS, OpenBSD e NetBSD.
 
 ### Pacchetti
 
@@ -124,6 +187,18 @@ con il sistema base su macOS, OpenBSD e NetBSD.
     OpenBSD         pkg_add nmap arp-scan
     macOS           brew install nmap arp-scan
     Windows         nmap da nmap.org (con Npcap)
+
+Facoltativi per l'OSINT: `dnstwist` (domini simili, `pipx install dnstwist`),
+`subfinder` (sottodomini), un database mmdb GeoLite2 o DB-IP Lite City
+(posizione degli accessi; senza, si usa RIPEstat).
+
+### Rilasci
+
+Le release su GitHub hanno un pacchetto per sistema: Linux amd64 e arm64
+(programmi, voce di menu e icona), macOS universale (`Morrigan.app` e la riga
+di comando), Windows amd64, e la sola riga di comando per FreeBSD, OpenBSD e
+NetBSD. Le crea il workflow `.github/workflows/release.yml` al push di un tag
+`v*`; `SHA256SUMS` ha le impronte di tutti i file.
 
 ## Licenza
 

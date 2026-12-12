@@ -16,12 +16,12 @@ import (
 //go:embed risorse/CoreHackMono.ttf
 var fontMono []byte
 
-//go:embed risorse/morrigan.svg
-var iconaSVG []byte
+//go:embed risorse/morrigan.png
+var iconaPNG []byte
 
 var (
 	risorsaFont  = fyne.NewStaticResource("CoreHackMono.ttf", fontMono)
-	risorsaIcona = fyne.NewStaticResource("morrigan.svg", iconaSVG)
+	risorsaIcona = fyne.NewStaticResource("morrigan.png", iconaPNG)
 )
 
 // i colori del tema Next di Core:Hack

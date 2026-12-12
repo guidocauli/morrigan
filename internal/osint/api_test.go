@@ -115,6 +115,9 @@ func TestAPI(t *testing.T) {
 	if len(ril) == 0 || ril[0].Severity != "critical" || ril[0].Text == "" || strings.HasPrefix(ril[0].Text, "ui.") {
 		t.Fatalf("rilievi: %s", b)
 	}
+	if st, _ = chiedi(u, "http://m", "POST", "/v1/runs", map[string]any{"kind": "ports", "target": "10.0.0.1"}, ""); st != 400 {
+		t.Fatalf("port scan dall API: %d", st)
+	}
 	if st, _ = chiedi(u, "http://m", "POST", "/v1/runs", map[string]any{"kind": "external", "perimeter": "nonce"}, ""); st != 400 {
 		t.Fatalf("perimetro inesistente: %d", st)
 	}

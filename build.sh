@@ -11,7 +11,8 @@
 #   ./build.sh [VERSIONE]
 set -e
 cd "$(dirname "$0")"
-V=${1:-$(git describe --tags --always 2>/dev/null || echo dev)}
+V=${1:-$(git describe --tags --always 2>/dev/null || sed -n 's/^Version = "\(.*\)"/\1/p' FyneApp.toml)}
+[ -n "$V" ] || V=dev
 L="-s -w -X main.version=$V"
 rm -rf dist && mkdir -p dist
 

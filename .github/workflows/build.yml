@@ -37,6 +37,14 @@ jobs:
           sudo apt-get install -y shellcheck dash
           shellcheck -s sh install.sh tests/install_test.sh
           dash tests/install_test.sh
+      - name: Pacchetto universale (macOS)
+        if: runner.os == 'macOS'
+        run: |
+          CGO_ENABLED=1 GOARCH=amd64 CC="clang -arch x86_64" go build -trimpath -o out/morrigan-gui-amd64 ./cmd/morrigan-gui
+          lipo -create -output out/morrigan-gui-universal out/morrigan-gui out/morrigan-gui-amd64
+          lipo -info out/morrigan-gui-universal
+          sh packaging/mac-app.sh out/morrigan-gui-universal 0.0.0 out
+          plutil -lint out/Morrigan.app/Contents/Info.plist
       - name: Installatore (macOS)
         if: runner.os == 'macOS'
         run: |

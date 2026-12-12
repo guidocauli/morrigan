@@ -1,0 +1,146 @@
+# Morrigan — Guido Cauli — github.com/guidocauli/morrigan
+# Al push di un tag v*: compila in nativo per ogni sistema e pubblica la
+# release con un pacchetto per sistema e le impronte SHA256.
+name: release
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: tag da pubblicare (es. v2026.12.1)
+        required: true
+
+permissions:
+  contents: write
+
+jobs:
+  pacchetti:
+    strategy:
+      fail-fast: true
+      matrix:
+        include:
+          - { os: ubuntu-latest, nome: linux-amd64 }
+          - { os: ubuntu-24.04-arm, nome: linux-arm64 }
+          - { os: windows-latest, nome: windows-amd64 }
+          - { os: macos-latest, nome: macos-universal }
+    runs-on: ${{ matrix.os }}
+    env:
+      TAG: ${{ inputs.tag || github.ref_name }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ env.TAG }}
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+      - name: Dipendenze di Fyne (Linux)
+        if: runner.os == 'Linux'
+        run: sudo apt-get update && sudo apt-get install -y gcc libgl1-mesa-dev xorg-dev libxkbcommon-dev libwayland-dev
+      - name: Prove
+        if: matrix.nome == 'linux-amd64'
+        run: go test ./...
+      - name: Compila e impacchetta
+        shell: bash
+        run: |
+          set -e
+          V=${TAG#v}
+          L="-s -w -X main.version=$V"
+          P=morrigan-$V-${{ matrix.nome }}
+          mkdir -p "out/$P"
+          case "${{ matrix.nome }}" in
+          linux-*)
+            CGO_ENABLED=0 go build -trimpath -ldflags "$L" -o "out/$P/morrigan" ./cmd/morrigan
+            go build -trimpath -ldflags "$L" -o "out/$P/morrigan-gui" ./cmd/morrigan-gui
+            cp packaging/io.github.guidocauli.morrigan.desktop packaging/morrigan.svg packaging/morrigan.png "out/$P/"
+            ;;
+          windows-*)
+            CGO_ENABLED=0 go build -trimpath -ldflags "$L" -o "out/$P/morrigan.exe" ./cmd/morrigan
+            go build -trimpath -ldflags "$L -H windowsgui" -o "out/$P/morrigan-gui.exe" ./cmd/morrigan-gui
+            ;;
+          macos-*)
+            # binari universali: arm64 e amd64 (clang di Xcode compila per entrambi)
+            for a in arm64 amd64; do
+              c=arm64; [ $a = amd64 ] && c=x86_64
+              CGO_ENABLED=0 GOARCH=$a go build -trimpath -ldflags "$L" -o "out/morrigan-$a" ./cmd/morrigan
+              CGO_ENABLED=1 GOARCH=$a CC="clang -arch $c" go build -trimpath -ldflags "$L" -o "out/morrigan-gui-$a" ./cmd/morrigan-gui
+            done
+            lipo -create -output "out/$P/morrigan" out/morrigan-arm64 out/morrigan-amd64
+            lipo -create -output out/morrigan-gui out/morrigan-gui-arm64 out/morrigan-gui-amd64
+            sh packaging/mac-app.sh out/morrigan-gui "$V" "out/$P"
+            plutil -lint "out/$P/Morrigan.app/Contents/Info.plist"
+            ;;
+          esac
+          cp README.md LICENSE CHANGELOG.md "out/$P/"
+          cd out
+          case "${{ matrix.nome }}" in
+          linux-*) tar -czf "$P.tar.gz" "$P" ;;
+          windows-*) 7z a -tzip -bd "$P.zip" "$P" >/dev/null ;;
+          macos-*) ditto -c -k --keepParent "$P" "$P.zip" ;;
+          esac
+          ls -la
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ${{ matrix.nome }}
+          path: |
+            out/*.tar.gz
+            out/*.zip
+
+  bsd:
+    runs-on: ubuntu-latest
+    env:
+      TAG: ${{ inputs.tag || github.ref_name }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ env.TAG }}
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+      - name: Riga di comando per i BSD
+        run: |
+          set -e
+          V=${TAG#v}
+          mkdir -p out
+          for os in freebsd openbsd netbsd; do
+            P=morrigan-$V-$os-cli
+            mkdir -p "out/$P"
+            for a in amd64 arm64; do
+              CGO_ENABLED=0 GOOS=$os GOARCH=$a go build -trimpath -ldflags "-s -w -X main.version=$V" -o "out/$P/$a/morrigan" ./cmd/morrigan
+            done
+            cp README.md LICENSE CHANGELOG.md "out/$P/"
+            tar -czf "out/$P.tar.gz" -C out "$P"
+          done
+      - uses: actions/upload-artifact@v4
+        with:
+          name: bsd
+          path: out/*.tar.gz
+
+  pubblica:
+    needs: [pacchetti, bsd]
+    runs-on: ubuntu-latest
+    env:
+      TAG: ${{ inputs.tag || github.ref_name }}
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ env.TAG }}
+      - uses: actions/download-artifact@v4
+        with:
+          path: art
+          merge-multiple: true
+      - name: Note e impronte
+        run: |
+          set -e
+          V=${TAG#v}
+          awk -v v="## $V" '$0==v{p=1;next} /^## /{p=0} p' CHANGELOG.md > note.md
+          test -s note.md
+          (cd art && sha256sum * > SHA256SUMS && cat SHA256SUMS)
+      - name: Release
+        run: |
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" art/* --clobber
+          else
+            gh release create "$TAG" art/* --title "Morrigan ${TAG#v}" --notes-file note.md
+          fi

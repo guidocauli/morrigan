@@ -231,7 +231,12 @@ func schedaRecipe(r osint.Recipe) fyne.CanvasObject {
 		ultimo += " · " + T("mr_errore") + ": " + primaRiga(s.LastErr)
 		col = "error"
 	}
-	ora := pulsanteLieve(T("mr_esegui_ora"), func() { st.avviaRecipe(r.Name, st.PerimetroScelto) })
+	// il perimetro scelto nella pagina Esterno solo per le recipe che non ne hanno uno
+	per := ""
+	if r.Perimeter == "" {
+		per = st.PerimetroScelto
+	}
+	ora := pulsanteLieve(T("mr_esegui_ora"), func() { st.avviaRecipe(r.Name, per) })
 	abilita(ora, st.Lavoro == nil && (r.Kind != audit.KindExternal || r.Perimeter != "" || st.PerimetroScelto != ""))
 	apri := pulsanteLieve(T("mr_apri"), func() { st.apri(s.LastID) })
 	if s.LastID == "" {

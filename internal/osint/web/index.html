@@ -6,6 +6,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Morrigan</title>
+<link rel="icon" href="data:,">
 <style>
 :root { --fondo:#06080e; --superf:#0a1018; --pannello:#0f2a36; --linea:#1f3242; --testo:#d8f6ff; --dim:#7f97ab;
         --accento:#19f0ff; --critico:#ff2bd6; --attenzione:#ffb020; --ok:#39ff88; }
@@ -63,7 +64,8 @@ const T = {
   token_aiuto: [ "Token dell'API: è nel file api-token della configurazione di Morrigan.", "API token: it is in the api-token file of the Morrigan configuration." ],
   entra: [ "Entra", "Enter" ], p_rilievi: [ "Rilievi", "Findings" ], p_scan: [ "Scan", "Scans" ], p_perimetri: [ "Perimetri", "Perimeters" ],
   p_recipe: [ "Recipe", "Recipes" ], p_corse: [ "Esecuzioni", "Runs" ], tutte: [ "Tutte le gravità", "All severities" ],
-  gravi: [ "Critici e attenzione", "Critical and warning" ], tipo: [ "Tipo", "Kind" ], tutti: [ "Tutti", "All" ],
+  gravi: [ "Critici e attenzione", "Critical and warning" ], tipo: [ "TIPO", "KIND" ], st_running: [ "in corso", "running" ], st_done: [ "fatto", "done" ],
+  st_error: [ "errore", "error" ], st_cancelled: [ "annullato", "cancelled" ], tutti: [ "Tutti", "All" ],
   quando: [ "QUANDO", "WHEN" ], bersaglio: [ "BERSAGLIO", "TARGET" ], rilievo: [ "RILIEVO", "FINDING" ], gravita: [ "GRAVITÀ", "SEVERITY" ],
   riepilogo: [ "RIEPILOGO", "SUMMARY" ], report: [ "Report", "Report" ], nessuno: [ "Niente da mostrare.", "Nothing to show." ],
   salva: [ "Salva", "Save" ], elimina: [ "Elimina", "Delete" ], nuovo: [ "Nuovo", "New" ], avvia: [ "Avvia", "Run" ],
@@ -175,7 +177,7 @@ async function corse() {
       `<table><tr><th>${t("quando")}</th><th>${t("tipo")}</th><th>${t("bersaglio")}</th><th>${t("stato")}</th><th></th></tr>` +
       l.map(c => `<tr><td>${data(c.started)}</td><td>${esc(c.recipe || c.kind)}</td><td>${esc(c.target)}</td>
         <td>${c.state === "running" ? `<span class="barra"><i style="width:${Math.round(c.percent)}%"></i></span> ${esc(c.task)}`
-          : `<span class="${c.state === "done" ? "ok" : "errore"}">${esc(c.state)} ${esc(c.error || "")}</span>`}</td>
+          : `<span class="${c.state === "done" ? "ok" : "errore"}">${esc(t("st_" + c.state))} ${esc(c.error || "")}</span>`}</td>
         <td>${c.state === "running" ? `<button class="bott" data-c="${c.id}">${t("annulla")}</button>` : ""}</td></tr>`).join("") + "</table>";
     P.querySelectorAll("button[data-c]").forEach(b => b.onclick = () => api("DELETE", "/v1/runs/" + b.dataset.c));
     // si ridisegna solo mentre qualcosa è in corso
@@ -191,7 +193,9 @@ async function avvio() {
   document.getElementById("app").hidden = false;
   vai("rilievi");
 }
-api("GET", "/v1/keys").then(avvio).catch(() => mostraAccesso());
+// con un token già dato si entra, altrimenti si chiede
+if (token) api("GET", "/v1/keys").then(avvio).catch(() => mostraAccesso());
+else mostraAccesso();
 </script>
 </body>
 </html>
