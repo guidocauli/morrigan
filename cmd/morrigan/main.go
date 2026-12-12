@@ -1,0 +1,108 @@
+// Morrigan — l'auditor di sicurezza: scoperta della LAN, port scan, audit
+// della macchina, CVE, storico con i cambiamenti, report, scan programmati.
+//
+//	morrigan [--json] [--lang CODICE] COMANDO [ARGOMENTI]
+//	morrigan gui                     l'interfaccia grafica (morrigan-gui)
+//	morrigan version
+//
+// Morrigan — Guido Cauli <guido.cauli@gmail.com> — Licenza GPL-3.0
+package main
+
+import (
+	"encoding/json"
+	"fmt"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"runtime"
+
+	"github.com/guidocauli/morrigan/internal/i18n"
+	"github.com/guidocauli/morrigan/internal/paths"
+)
+
+// version: impostata al build (-ldflags "-X main.version=…")
+var version = "dev"
+
+// jsonOut: uscita in JSON compatto, per l'interfaccia grafica e gli script
+var jsonOut bool
+
+func printJSON(v any) error {
+	enc := json.NewEncoder(os.Stdout)
+	if !jsonOut {
+		enc.SetIndent("", "  ")
+	}
+	return enc.Encode(v)
+}
+
+func main() {
+	lingua := os.Getenv("MORRIGAN_LANG")
+	args := os.Args[1:]
+	for len(args) > 0 {
+		switch args[0] {
+		case "--json":
+			jsonOut = true
+		case "--lang":
+			if len(args) > 1 {
+				lingua = args[1]
+				args = args[1:]
+			}
+		default:
+			goto fatto
+		}
+		args = args[1:]
+	}
+fatto:
+	if lingua == "" {
+		lingua = i18n.FromEnv()
+	}
+	dir := paths.ConfigDir()
+	i18n.Set(lingua, filepath.Join(dir, "lang"))
+	paths.ImportFromCoreWM()
+	if err := run(dir, args); err != nil {
+		fmt.Fprintln(os.Stderr, "morrigan: "+err.Error())
+		os.Exit(1)
+	}
+}
+
+func run(dir string, args []string) error {
+	if len(args) > 0 {
+		switch args[0] {
+		case "version", "--version", "-v":
+			if jsonOut {
+				return printJSON(map[string]string{"version": version, "os": runtime.GOOS, "arch": runtime.GOARCH})
+			}
+			fmt.Printf("morrigan %s (%s/%s) — Guido Cauli <guido.cauli@gmail.com>\n", version, runtime.GOOS, runtime.GOARCH)
+			return nil
+		case "texts":
+			// i testi della lingua attiva, per l'interfaccia grafica
+			return printJSON(map[string]any{"language": i18n.Activate(), "texts": i18n.All(i18n.Activate())})
+		case "paths":
+			return printJSON(map[string]string{"config": dir, "data": paths.DataDir(), "cache": paths.CacheDir(), "reports": cartellaReport()})
+		case "gui":
+			return avviaGUI(args[1:])
+		}
+	}
+	return cmdAudit(dir, args)
+}
+
+// avviaGUI lancia morrigan-gui (accanto a questo eseguibile o nel PATH).
+func avviaGUI(args []string) error {
+	nome := "morrigan-gui"
+	if runtime.GOOS == "windows" {
+		nome += ".exe"
+	}
+	p := nome
+	if exe, err := os.Executable(); err == nil {
+		if q := filepath.Join(filepath.Dir(exe), nome); fileEsiste(q) {
+			p = q
+		}
+	}
+	c := exec.Command(p, args...)
+	c.Stdin, c.Stdout, c.Stderr = os.Stdin, os.Stdout, os.Stderr
+	return c.Run()
+}
+
+func fileEsiste(p string) bool {
+	st, err := os.Stat(p)
+	return err == nil && !st.IsDir()
+}
