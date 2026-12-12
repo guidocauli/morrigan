@@ -1,10 +1,13 @@
 # Morrigan — Guido Cauli — github.com/guidocauli/morrigan
-# Al push di un tag v*: compila in nativo per ogni sistema e pubblica la
-# release con un pacchetto per sistema e le impronte SHA256.
+# Al push di un tag v* (o alla pubblicazione di una release dal sito, o a
+# mano con il tag): compila in nativo per ogni sistema e allega alla release
+# un pacchetto per sistema e le impronte SHA256.
 name: release
 on:
   push:
     tags: ['v*']
+  release:
+    types: [published]
   workflow_dispatch:
     inputs:
       tag:
