@@ -16,6 +16,31 @@ profili, note dell'analisi, CVE di ogni servizio), CVE (filtro e dettaglio),
 Questa macchina (audit locale), Storico (apertura, report HTML e JSON),
 Programmati (scan ripetuti e timer del sistema). Tema Next, font CoreHack Mono.
 
+## Installazione
+
+Linux, FreeBSD, OpenBSD, NetBSD, macOS:
+
+    ./install.sh                dipendenze, compilazione, installazione in /usr/local
+    ./install.sh --user         per questo utente (~/.local), senza privilegi
+    ./install.sh --timer        anche il timer degli scan programmati
+    ./install.sh --help         tutte le opzioni (--runtime-only, --no-deps, --no-gui,
+                                --uninstall, --dry-run…)
+
+Riconosce apt, dnf/yum (con EPEL per arp-scan su RHEL, AlmaLinux e Rocky),
+pacman, zypper, apk, xbps, pkg, pkg_add, pkgin e Homebrew; installa Go
+ufficiale se quello del sistema è più vecchio di 1.21. Funziona anche fuori
+dal repository (scarica il sorgente). Sui BSD è scritto in sh, non serve bash.
+
+Windows (PowerShell):
+
+    powershell -ExecutionPolicy Bypass -File install.ps1 [-Timer] [-NoGui] [-Uninstall]
+
+Usa winget per nmap, Npcap, Go, Git e gcc (WinLibs); installa in
+`%LOCALAPPDATA%\Programs\Morrigan`, con il collegamento nel menu Start.
+
+Prove dell'installatore: `sh tests/install_test.sh` (gestori di pacchetti
+finti, più un'installazione vera in una cartella temporanea).
+
 ## Compilazione
 
     ./build.sh                  riga di comando per tutti i sistemi, GUI per

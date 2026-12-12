@@ -31,6 +31,30 @@ jobs:
         run: |
           if [ "$RUNNER_OS" = Windows ]; then F="-H windowsgui"; fi
           go build -trimpath -ldflags "-s -w $F" -o out/ ./cmd/morrigan-gui
+      - name: Installatore (prove, Linux)
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get install -y shellcheck dash
+          shellcheck -s sh install.sh tests/install_test.sh
+          dash tests/install_test.sh
+      - name: Installatore (macOS)
+        if: runner.os == 'macOS'
+        run: |
+          sh install.sh --no-deps --user --yes --lang en
+          "$HOME/.local/bin/morrigan" version
+          test -x "$HOME/Applications/Morrigan.app/Contents/MacOS/morrigan-gui"
+          sh install.sh --user --uninstall --yes
+          test ! -e "$HOME/.local/bin/morrigan"
+      - name: Installatore (Windows)
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          ./install.ps1 -NoDeps -Yes -DryRun -Lang en
+          ./install.ps1 -NoDeps -Yes -Lang en
+          & "$env:LOCALAPPDATA\Programs\Morrigan\morrigan.exe" version
+          if (-not (Test-Path "$env:LOCALAPPDATA\Programs\Morrigan\morrigan-gui.exe")) { throw "manca la GUI" }
+          ./install.ps1 -Uninstall -Yes -Lang en
+          if (Test-Path "$env:LOCALAPPDATA\Programs\Morrigan") { throw "non disinstallato" }
       - uses: actions/upload-artifact@v4
         with:
           name: morrigan-${{ runner.os }}
