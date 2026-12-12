@@ -11,6 +11,7 @@ import (
 	"net/http"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
 	"time"
@@ -125,7 +126,7 @@ func TestAPI(t *testing.T) {
 		t.Fatalf("schema: %d", st)
 	}
 	// il token resta nel file con permessi 600
-	if fi, err := os.Stat(FileToken(a.dir)); err != nil || fi.Mode().Perm() != 0o600 {
+	if fi, err := os.Stat(FileToken(a.dir)); err != nil || (runtime.GOOS != "windows" && fi.Mode().Perm() != 0o600) {
 		t.Fatalf("token: %v %v", err, fi.Mode())
 	}
 }
