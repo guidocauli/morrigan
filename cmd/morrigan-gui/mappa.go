@@ -17,6 +17,7 @@ import (
 	"sort"
 	"strconv"
 	"sync"
+	"time"
 
 	"fyne.io/fyne/v2"
 	"fyne.io/fyne/v2/canvas"
@@ -52,12 +53,20 @@ type mappa struct {
 	chiave   string
 	versione int
 	scala    float32 // pixel per unità di Fyne
+	// tessera: paesi e punti già disegnati in un'area che contiene la vista
+	// (nello spazio dei pixel del mondo); la vista è un suo ritaglio
+	tessera *image.RGBA
+	chiaveT string
 
 	raster   *canvas.Raster
 	fumetto  *canvas.Text
 	fondoFum *canvas.Rectangle
 	trascina bool
-	acceso   bool // fumetto mostrato
+	acceso   bool          // fumetto mostrato
+	posFum   fyne.Position // puntatore all'ultima collocazione del fumetto
+
+	attesa    bool      // fotogramma del trascinamento in programma
+	ultimoFot time.Time // ultimo fotogramma del trascinamento
 
 	alTocco     func(paese string, punti []PuntoMappa)
 	testoValore func(iso string, v float64) string
@@ -170,16 +179,53 @@ func (m *mappa) disegna(w, h int) image.Image {
 	if sz := m.Size(); sz.Width > 0 {
 		m.scala = float32(w) / sz.Width
 	}
+	// l'altezza mostra al massimo il mondo: lo zoom minimo riempie la larghezza
+	m.limita()
 	ch := strconv.Itoa(w) + "|" + strconv.Itoa(h) + "|" + strconv.FormatFloat(m.cLon, 'f', 4, 64) + "|" +
 		strconv.FormatFloat(m.cLat, 'f', 4, 64) + "|" + strconv.FormatFloat(m.zoom, 'f', 4, 64) + "|" + strconv.Itoa(m.versione)
 	if ch == m.chiave && m.img != nil {
 		return m.img
 	}
-	// l'altezza mostra al massimo il mondo: lo zoom minimo riempie la larghezza
-	m.limita()
-	img := image.NewRGBA(image.Rect(0, 0, w, h))
-	draw.Draw(img, img.Bounds(), image.NewUniform(cMare), image.Point{}, draw.Src)
-	p := m.proietta(w, h)
+	// la vista nello spazio dei pixel del mondo (origine: 180°O, 90°N)
+	k := float64(w) / 360 * m.zoom
+	vx := int(math.Round((m.cLon+180)*k - float64(w)/2))
+	vy := int(math.Round((90-m.cLat)*k - float64(h)/2))
+	chT := strconv.Itoa(w) + "|" + strconv.Itoa(h) + "|" + strconv.FormatFloat(m.zoom, 'f', 6, 64) + "|" +
+		strconv.Itoa(m.versione) + "|" + strconv.FormatFloat(float64(m.scala), 'f', 3, 64)
+	vista := image.Rect(vx, vy, vx+w, vy+h)
+	if chT != m.chiaveT || m.tessera == nil || !vista.In(m.tessera.Bounds()) {
+		// durante il trascinamento la tessera ha mezzo schermo di margine per
+		// lato: i passi successivi ritagliano senza ridisegnare i paesi
+		mx, my := 0, 0
+		if m.trascina {
+			mx, my = w/2, h/2
+		}
+		mW, mH := int(math.Round(360*k)), int(math.Round(180*k))
+		r := image.Rect(max(vx-mx, min(0, vx)), max(vy-my, min(0, vy)),
+			min(vx+w+mx, max(mW, vx+w)), min(vy+h+my, max(mH, vy+h)))
+		m.tessera, m.chiaveT = m.rendi(r, k), chT
+	}
+	if m.img == nil || m.img.Bounds().Dx() != w || m.img.Bounds().Dy() != h {
+		m.img = image.NewRGBA(image.Rect(0, 0, w, h))
+	}
+	draw.Draw(m.img, m.img.Bounds(), m.tessera, vista.Min, draw.Src)
+	m.chiave = ch
+	return m.img
+}
+
+// rendi: paesi e punti nel rettangolo r dello spazio dei pixel del mondo
+// (k pixel per grado); l'immagine ha i limiti di r.
+func (m *mappa) rendi(rt image.Rectangle, k float64) *image.RGBA {
+	img := image.NewRGBA(rt)
+	draw.Draw(img, rt, image.NewUniform(cMare), rt.Min, draw.Src)
+	ox, oy := float64(rt.Min.X), float64(rt.Min.Y)
+	// coordinate locali all'immagine (0,0 in alto a sinistra)
+	p := func(lon, lat float64) (float32, float32) {
+		return float32((lon+180)*k - ox), float32((90-lat)*k - oy)
+	}
+	w, h := rt.Dx(), rt.Dy()
+	loc := image.NewRGBA(image.Rect(0, 0, w, h))
+	loc.Pix, loc.Stride = img.Pix, img.Stride // stessa memoria, origine in 0,0
 	massimo := 0.0
 	for _, v := range m.valori {
 		massimo = math.Max(massimo, v)
@@ -212,13 +258,13 @@ func (m *mappa) disegna(w, h int) image.Image {
 			}
 			r.ClosePath()
 		}
-		r.Draw(img, image.Rect(bx0, by0, bx1, by1), image.NewUniform(col), image.Point{})
+		r.Draw(loc, image.Rect(bx0, by0, bx1, by1), image.NewUniform(col), image.Point{})
 		// confini: una linea sottile
 		for _, an := range pa.Anelli {
 			for i := 1; i < len(an); i++ {
 				xa, ya := p(float64(an[i-1].Lon), float64(an[i-1].Lat))
 				xb, yb := p(float64(an[i].Lon), float64(an[i].Lat))
-				linea(img, xa, ya, xb, yb, cConfin)
+				linea(loc, xa, ya, xb, yb, cConfin)
 			}
 		}
 	}
@@ -235,10 +281,9 @@ func (m *mappa) disegna(w, h int) image.Image {
 		if x < -rad || y < -rad || x > float32(w)+rad || y > float32(h)+rad {
 			continue
 		}
-		cerchio(img, &r, x, y, rad+1.5*m.scala, color.NRGBA{0, 0, 0, 140})
-		cerchio(img, &r, x, y, rad, color.NRGBA{pt.Colore.R, pt.Colore.G, pt.Colore.B, 210})
+		cerchio(loc, &r, x, y, rad+1.5*m.scala, color.NRGBA{0, 0, 0, 140})
+		cerchio(loc, &r, x, y, rad, color.NRGBA{pt.Colore.R, pt.Colore.G, pt.Colore.B, 210})
 	}
-	m.img, m.chiave = img, ch
 	return img
 }
 
@@ -364,6 +409,7 @@ func (m *mappa) Tapped(e *fyne.PointEvent) {
 func (m *mappa) Scrolled(e *fyne.ScrollEvent) {
 	x, y, w, h := m.pixel(e.Position)
 	m.mu.Lock()
+	prima := [3]float64{m.cLon, m.cLat, m.zoom}
 	lon, lat := m.inversa(w, h, x, y)
 	f := 1.25
 	if e.Scrolled.DY < 0 {
@@ -375,19 +421,47 @@ func (m *mappa) Scrolled(e *fyne.ScrollEvent) {
 	m.cLon = lon - (x-float64(w)/2)/k
 	m.cLat = lat + (y-float64(h)/2)/k
 	m.limita()
+	cambiata := prima != [3]float64{m.cLon, m.cLat, m.zoom}
 	m.mu.Unlock()
-	m.raster.Refresh()
+	if cambiata { // al limite dello zoom niente ridisegno
+		m.spegniFumetto()
+		m.raster.Refresh()
+	}
 }
+
+// fotogrammi del trascinamento: al massimo uno ogni 33 ms (30 al secondo);
+// gli spostamenti intermedi si sommano
+const passoTrascina = 33 * time.Millisecond
 
 func (m *mappa) Dragged(e *fyne.DragEvent) {
 	sz := m.Size()
 	m.mu.Lock()
+	prima := [2]float64{m.cLon, m.cLat}
 	k := float64(sz.Width) / 360 * m.zoom
 	m.cLon -= float64(e.Dragged.DX) / k
 	m.cLat += float64(e.Dragged.DY) / k
 	m.limita()
+	cambiata := prima != [2]float64{m.cLon, m.cLat}
 	m.mu.Unlock()
-	m.trascina = true
+	if !m.trascina {
+		m.trascina = true
+		m.spegniFumetto()
+	}
+	if !cambiata || m.attesa { // vista ferma (bordo del mondo) o fotogramma già in arrivo
+		return
+	}
+	if d := time.Since(m.ultimoFot); d < passoTrascina {
+		m.attesa = true
+		time.AfterFunc(passoTrascina-d, func() {
+			fyne.Do(func() {
+				m.attesa = false
+				m.ultimoFot = time.Now()
+				m.raster.Refresh()
+			})
+		})
+		return
+	}
+	m.ultimoFot = time.Now()
 	m.raster.Refresh()
 }
 
@@ -420,10 +494,16 @@ func (m *mappa) MouseMoved(e *desktop.MouseEvent) {
 		m.MouseOut()
 		return
 	}
-	if m.fumetto.Text != t {
-		m.fumetto.Text = t
-		m.fumetto.Refresh()
+	// stesso testo e puntatore vicino all'ultima posizione: il fumetto resta
+	// dov'è (ogni spostamento ricompone tutta la finestra)
+	if m.acceso && m.fumetto.Text == t {
+		d := e.Position.Subtract(m.posFum)
+		if d.X*d.X+d.Y*d.Y < 40*40 {
+			return
+		}
 	}
+	m.posFum = e.Position
+	m.fumetto.Text = t
 	ms := m.fumetto.MinSize()
 	pos := e.Position.Add(fyne.NewPos(14, 14))
 	sz := m.Size()

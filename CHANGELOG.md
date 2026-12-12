@@ -16,6 +16,11 @@
   per indirizzo, zoom, trascinamento, fumetto e dettaglio.
 - Pagina Mappa IP e comando `morrigan geo`: posizione, rete, ASN e
   intestatario da mmdb locale o RIPEstat, statistiche, CSV.
+- Mappa più leggera: durante il trascinamento la vista è un ritaglio di
+  un'immagine più grande già disegnata (circa 40 volte meno lavoro per
+  fotogramma), al massimo 30 fotogrammi al secondo, nessun ridisegno quando la
+  vista non cambia; il fumetto si sposta solo quando cambia il contenuto o il
+  puntatore si allontana.
 
 ### Log
 - Pagina Log e comando `morrigan logs`: journal per servizio, file di testo,
