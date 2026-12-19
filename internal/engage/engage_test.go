@@ -277,19 +277,19 @@ func TestAggancio(t *testing.T) {
 	Install()
 	defer func() { audit.ControllaIncarico, audit.RegistraIncarico = nil, nil }()
 	// nessun incarico attivo: tutto ammesso
-	if id, err := controlla(audit.KindPorts, []string{"8.8.8.8"}); id != "" || err != nil {
+	if id, err := controlla(&audit.Scan{Kind: audit.KindPorts}, audit.Options{}, []string{"8.8.8.8"}); id != "" || err != nil {
 		t.Fatal(id, err)
 	}
 	e := &Engagement{Name: "agg", Scope: []string{"10.0.0.0/24"}}
 	_ = Save(e)
 	_ = SetActive(e.ID)
-	if id, err := controlla(audit.KindPorts, []string{"10.0.0.5"}); id != e.ID || err != nil {
+	if id, err := controlla(&audit.Scan{Kind: audit.KindPorts}, audit.Options{}, []string{"10.0.0.5"}); id != e.ID || err != nil {
 		t.Fatal(id, err)
 	}
-	if _, err := controlla(audit.KindPorts, []string{"10.0.0.5", "8.8.8.8"}); err == nil {
+	if _, err := controlla(&audit.Scan{Kind: audit.KindPorts}, audit.Options{}, []string{"10.0.0.5", "8.8.8.8"}); err == nil {
 		t.Fatal("fuori perimetro ammesso")
 	}
-	if id, err := controlla(audit.KindLocal, nil); id != e.ID || err != nil {
+	if id, err := controlla(&audit.Scan{Kind: audit.KindLocal}, audit.Options{}, nil); id != e.ID || err != nil {
 		t.Fatal(id, err)
 	}
 	s := scanPorte("20261219-100000-000-ports", time.Now(), true, "")
@@ -312,7 +312,7 @@ func TestAggancio(t *testing.T) {
 	e.To = time.Now().AddDate(0, 0, -2)
 	e.From = time.Now().AddDate(0, 0, -5)
 	_ = Save(e)
-	if _, err := controlla(audit.KindLocal, nil); err == nil {
+	if _, err := controlla(&audit.Scan{Kind: audit.KindLocal}, audit.Options{}, nil); err == nil {
 		t.Error("periodo scaduto ammesso")
 	}
 }

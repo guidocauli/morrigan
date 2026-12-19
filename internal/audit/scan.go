@@ -42,7 +42,7 @@ type Options struct {
 // l'incarico attivo, o l'errore che ferma lo scan; RegistraIncarico riceve
 // lo scan salvato.
 var (
-	ControllaIncarico func(kind string, targets []string) (string, error)
+	ControllaIncarico func(s *Scan, o Options, targets []string) (string, error)
 	RegistraIncarico  func(s *Scan) error
 )
 
@@ -76,11 +76,11 @@ func dopoScan(s *Scan) error {
 	return primo
 }
 
-func controllaIncarico(kind string, targets []string) (string, error) {
+func controllaIncarico(s *Scan, o Options, targets []string) (string, error) {
 	if ControllaIncarico == nil {
 		return "", nil
 	}
-	return ControllaIncarico(kind, targets)
+	return ControllaIncarico(s, o, targets)
 }
 
 func registraIncarico(s *Scan) error {
@@ -107,7 +107,7 @@ func Run(ctx context.Context, o Options) (*Scan, error) {
 			}
 		}
 		s.Profile, s.Ports = "", ""
-		if s.Engagement, err = controllaIncarico(o.Kind, []string{s.Target}); err != nil {
+		if s.Engagement, err = controllaIncarico(s, o, []string{s.Target}); err != nil {
 			return nil, err
 		}
 		s.Devices, err = scanARP(ctx, s.Target, o.Privileged, s)
@@ -137,7 +137,7 @@ func Run(ctx context.Context, o Options) (*Scan, error) {
 					}
 				}
 			}
-			if s.Engagement, err = controllaIncarico(o.Kind, reali); err != nil {
+			if s.Engagement, err = controllaIncarico(s, o, reali); err != nil {
 				return nil, err
 			}
 			s.Hosts, err = scanPorts(ctx, reali, s.Profile, s.Ports, o.Privileged, o.Progress, s)
@@ -163,7 +163,7 @@ func Run(ctx context.Context, o Options) (*Scan, error) {
 		}
 	case KindLocal:
 		s.Target, s.Profile, s.Ports = machine, "", ""
-		if s.Engagement, err = controllaIncarico(o.Kind, nil); err != nil {
+		if s.Engagement, err = controllaIncarico(s, o, nil); err != nil {
 			return nil, err
 		}
 		s.Findings, s.Sockets, s.Suid, err = auditLocal(ctx, o.Privileged, s)
@@ -185,7 +185,7 @@ func Run(ctx context.Context, o Options) (*Scan, error) {
 		}
 	case KindExternal, KindAccess:
 		s.Profile, s.Ports = "", ""
-		if s.Engagement, err = controllaIncarico(o.Kind, nil); err != nil {
+		if s.Engagement, err = controllaIncarico(s, o, nil); err != nil {
 			return nil, err
 		}
 		f := EseguiEsterno

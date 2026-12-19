@@ -77,6 +77,11 @@ type Evidence struct {
 	Time time.Time `json:"time"`
 	Scan string    `json:"scan,omitempty"`
 	Text string    `json:"text,omitempty"`
+	// File: un file allegato (percorso nella cartella dell'incarico) con la
+	// sua impronta, registrata anche nel registro delle azioni
+	File   string `json:"file,omitempty"`
+	SHA256 string `json:"sha256,omitempty"`
+	Size   int64  `json:"size,omitempty"`
 }
 
 // Change: un cambio di stato o una nota.
@@ -355,6 +360,11 @@ func Estrai(s *audit.Scan) (out []visto, coperture map[string]bool) {
 		coperture[serie] = true
 	}
 	agg := func(v visto) { out = append(out, v) }
+	// le porte chieste esplicitamente (nil: quelle del profilo)
+	var spec map[string]bool
+	if s.Kind == audit.KindPorts && strings.TrimSpace(s.Ports) != "" {
+		spec = PorteChieste(s.Ports)
+	}
 	for _, f := range s.Findings {
 		g := gravitaAudit(f.Severity)
 		if g == "" {
@@ -375,7 +385,15 @@ func Estrai(s *audit.Scan) (out []visto, coperture map[string]bool) {
 		}
 		cop := "host|" + h.Address
 		if s.Error == "" {
-			coperture[cop] = true
+			if spec == nil {
+				// porte scelte dal profilo: lo scan copre l'host intero
+				coperture[cop] = true
+			} else {
+				// porte scelte a mano: solo quelle (e non le note dell'host)
+				for k := range spec {
+					coperture["port|"+h.Address+"|"+k] = true
+				}
+			}
 		}
 		for _, n := range h.Notes {
 			if g := gravitaAudit(n.Severity); g != "" {
@@ -388,11 +406,12 @@ func Estrai(s *audit.Scan) (out []visto, coperture map[string]bool) {
 				continue
 			}
 			porta := fmt.Sprintf("%s:%d/%s", h.Address, p.Port, p.Proto)
+			copPorta := fmt.Sprintf("port|%s|%d/%s", h.Address, p.Port, p.Proto)
 			servizio := strings.TrimSpace(p.Product + " " + p.Version)
 			for _, n := range p.Notes {
 				if g := gravitaAudit(n.Severity); g != "" {
 					agg(visto{Finding: Finding{Key: "port|" + porta + "|" + n.Check + "|" + n.Subject, Title: audit.FindingText(n),
-						Severity: g, Asset: porta, Source: s.Kind, Check: n.Check, Coverage: cop}, prova: servizio})
+						Severity: g, Asset: porta, Source: s.Kind, Check: n.Check, Coverage: copPorta}, prova: servizio})
 				}
 			}
 			for _, c := range p.CVEs {
@@ -401,7 +420,7 @@ func Estrai(s *audit.Scan) (out []visto, coperture map[string]bool) {
 				}
 				agg(visto{Finding: Finding{Key: "cve|" + porta + "|" + c.ID, Title: strings.TrimSpace(c.ID + " " + servizio),
 					Severity: gravitaCVE(c.Severity), Asset: porta, Source: s.Kind, CVE: c.ID, Score: c.Score,
-					Description: c.Summary, Coverage: cop}, prova: servizio})
+					Description: c.Summary, Coverage: copPorta}, prova: servizio})
 			}
 		}
 	}
@@ -487,7 +506,7 @@ func ImportScan(id string, s *audit.Scan) (Esito, error) {
 		}
 		// assenti: la risorsa è stata guardata e il rilievo non c'era
 		for _, f := range l {
-			if f.Key == "" || visti[f.Key] || !coperture[f.Coverage] || (f.Absent && f.Status != StResolved) {
+			if f.Key == "" || visti[f.Key] || !rilievoCoperto(coperture, f.Coverage) || (f.Absent && f.Status != StResolved) {
 				continue
 			}
 			if !f.Absent {
@@ -508,4 +527,56 @@ func ImportScan(id string, s *audit.Scan) (Esito, error) {
 		return l, nil
 	})
 	return es, err
+}
+
+// coperto: lo scan ha guardato dove sta il rilievo (una porta è coperta
+// anche dallo scan dell'host intero)
+func rilievoCoperto(c map[string]bool, cov string) bool {
+	if c[cov] {
+		return true
+	}
+	if strings.HasPrefix(cov, "port|") {
+		p := strings.Split(cov, "|")
+		return len(p) == 3 && c["host|"+p[1]]
+	}
+	return false
+}
+
+// PorteChieste: le porte di una specifica di nmap (22,80,1000-1010,T:443,
+// U:53) come "porta/protocollo"; al più 65535 per protocollo.
+func PorteChieste(spec string) map[string]bool {
+	out := map[string]bool{}
+	proto := "tcp"
+	for _, x := range strings.Split(strings.ReplaceAll(spec, " ", ""), ",") {
+		switch {
+		case strings.HasPrefix(x, "T:"):
+			proto, x = "tcp", x[2:]
+		case strings.HasPrefix(x, "U:"):
+			proto, x = "udp", x[2:]
+		case strings.HasPrefix(x, "S:"):
+			proto, x = "sctp", x[2:]
+		}
+		if x == "" {
+			continue
+		}
+		da, a := x, x
+		if i := strings.IndexByte(x, '-'); i >= 0 {
+			da, a = x[:i], x[i+1:]
+			if da == "" {
+				da = "1"
+			}
+			if a == "" {
+				a = "65535"
+			}
+		}
+		d, e1 := strconv.Atoi(da)
+		f, e2 := strconv.Atoi(a)
+		if e1 != nil || e2 != nil || d < 0 || f > 65535 || d > f {
+			continue
+		}
+		for n := d; n <= f; n++ {
+			out[fmt.Sprintf("%d/%s", n, proto)] = true
+		}
+	}
+	return out
 }

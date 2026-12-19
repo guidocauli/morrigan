@@ -68,6 +68,23 @@ func SplitTargets(t string) ([]string, error) {
 	return f, nil
 }
 
+// Ritmo applica agli argomenti di nmap il modello di tempi (2, 3 o 4) e il
+// limite di pacchetti al secondo.
+func Ritmo(args []string, timing string, maxRate int) []string {
+	out := append([]string(nil), args...)
+	if timing == "2" || timing == "3" || timing == "4" {
+		for i, a := range out {
+			if a == "-T4" {
+				out[i] = "-T" + timing
+			}
+		}
+	}
+	if maxRate > 0 {
+		out = append(out, "--max-rate", strconv.Itoa(maxRate))
+	}
+	return out
+}
+
 // NmapArgs costruisce gli argomenti di nmap (senza i bersagli).
 func NmapArgs(profile, ports string, priv bool, targets []string) ([]string, error) {
 	args := []string{"-oX", "-", "--stats-every", "2s", "-T4", "--host-timeout", "15m"}
@@ -262,6 +279,7 @@ func scanPorts(ctx context.Context, targets []string, profile, ports string, pri
 	if err != nil {
 		return nil, err
 	}
+	args = Ritmo(args, s.Timing, s.MaxRate)
 	args = append(args, targets...)
 	s.Command = "nmap " + strings.Join(args, " ")
 	out, err := execTool(ctx, priv, func(l string) {

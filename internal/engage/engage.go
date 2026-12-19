@@ -45,6 +45,7 @@ var Kinds = []string{KindAudit, KindBlue, KindRed, KindPurple}
 // Stati dell'incarico.
 const (
 	Open   = "open"
+	Paused = "paused" // sospeso: attivo, ma ogni scan viene fermato
 	Closed = "closed"
 )
 
@@ -65,11 +66,23 @@ type Engagement struct {
 	Scope   []string `json:"scope,omitempty"`
 	Exclude []string `json:"exclude,omitempty"`
 	// regole di ingaggio: orari, tecniche ammesse, contatti d'emergenza
-	Rules   string    `json:"rules,omitempty"`
-	Notes   string    `json:"notes,omitempty"`
-	Status  string    `json:"status"`
-	Created time.Time `json:"created"`
-	Closed  time.Time `json:"closed,omitzero"`
+	Rules string `json:"rules,omitempty"`
+	// regole applicate agli scan: giorni (1 lunedì … 7 domenica; vuoto
+	// tutti) e ore (09:00-18:00, anche a cavallo della mezzanotte; vuoto
+	// sempre), profili del port scan ammessi (vuoto tutti), niente scan con
+	// i privilegi, niente moduli attivi della superficie esterna, ritmo di
+	// nmap (pacchetti al secondo, modello di tempi 2-4)
+	Days          []int     `json:"days,omitempty"`
+	Hours         string    `json:"hours,omitempty"`
+	Profiles      []string  `json:"profiles,omitempty"`
+	NoPrivileged  bool      `json:"no_privileged,omitempty"`
+	NoActiveOSINT bool      `json:"no_active_osint,omitempty"`
+	MaxRate       int       `json:"max_rate,omitempty"`
+	Timing        string    `json:"timing,omitempty"`
+	Notes         string    `json:"notes,omitempty"`
+	Status        string    `json:"status"`
+	Created       time.Time `json:"created"`
+	Closed        time.Time `json:"closed,omitzero"`
 }
 
 var reID = regexp.MustCompile(`^[a-z0-9][a-z0-9._-]{0,47}$`)
@@ -184,6 +197,9 @@ func Validate(e *Engagement) error {
 	if len(e.Scope) == 0 {
 		return i18n.Errorf("the scope is empty: add at least one address, network or domain")
 	}
+	if err := validaRegole(e); err != nil {
+		return err
+	}
 	if e.Status == "" {
 		e.Status = Open
 	}
@@ -239,11 +255,19 @@ func Save(e *Engagement) error {
 		}
 	}
 	if prima.Status != e.Status {
-		a := ActClose
+		a := map[string]string{Closed: ActClose, Paused: ActPause}[e.Status]
 		if e.Status == Open {
 			a = ActReopen
+			if prima.Status == Paused {
+				a = ActResume
+			}
 		}
 		return Record(e.ID, Action{Action: a})
+	}
+	if prima.RulesText() != e.RulesText() {
+		if err := Record(e.ID, Action{Action: ActEdit, Detail: e.RulesText(), Data: map[string]string{"rules": "changed"}}); err != nil {
+			return err
+		}
 	}
 	if prima.Name != e.Name || prima.Rules != e.Rules || prima.Authorization != e.Authorization || prima.AuthorizedBy != e.AuthorizedBy ||
 		!prima.From.Equal(e.From) || !prima.To.Equal(e.To) || prima.Client != e.Client || prima.Kind != e.Kind || prima.Notes != e.Notes {
@@ -281,8 +305,8 @@ func List() []*Engagement {
 		}
 	}
 	sort.SliceStable(l, func(i, j int) bool {
-		if (l[i].Status == Open) != (l[j].Status == Open) {
-			return l[i].Status == Open
+		if (l[i].Status == Closed) != (l[j].Status == Closed) {
+			return l[j].Status == Closed
 		}
 		return l[i].Created.After(l[j].Created)
 	})
@@ -314,7 +338,7 @@ func Reopen(id string) error {
 	if err != nil {
 		return err
 	}
-	if e.Status == Open {
+	if e.Status != Closed {
 		return nil
 	}
 	e.Status, e.Closed = Open, time.Time{}
@@ -331,7 +355,7 @@ func Active() string {
 	}
 	id := strings.TrimSpace(string(b))
 	e, err := Load(id)
-	if err != nil || e.Status != Open {
+	if err != nil || e.Status == Closed {
 		return ""
 	}
 	return id
@@ -354,7 +378,7 @@ func SetActive(id string) error {
 	if err != nil {
 		return err
 	}
-	if e.Status != Open {
+	if e.Status == Closed {
 		return i18n.Errorf("the engagement %s is closed", id)
 	}
 	if err := os.MkdirAll(paths.ConfigDir(), 0o700); err != nil {

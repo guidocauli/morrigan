@@ -11,6 +11,8 @@ import (
 	"strings"
 	"time"
 
+	"github.com/guidocauli/morrigan/internal/i18n"
+
 	"github.com/guidocauli/morrigan/internal/audit"
 )
 
@@ -20,7 +22,7 @@ func Install() {
 	audit.RegistraIncarico = registraScan
 }
 
-func controlla(kind string, targets []string) (string, error) {
+func controlla(s *audit.Scan, o audit.Options, targets []string) (string, error) {
 	id := Active()
 	if id == "" {
 		return "", nil
@@ -29,12 +31,24 @@ func controlla(kind string, targets []string) (string, error) {
 	if err != nil {
 		return "", err
 	}
+	kind := s.Kind
 	rifiuta := func(target string, err error) (string, error) {
 		_ = Record(id, Action{Action: ActRefused, Kind: kind, Target: target, Detail: err.Error()})
 		return "", err
 	}
-	if err := e.InPeriod(time.Now()); err != nil {
-		return rifiuta(strings.Join(targets, " "), err)
+	tutti := strings.Join(targets, " ")
+	if e.Status == Paused {
+		return rifiuta(tutti, i18n.Errorf("the engagement %s is paused: no scans until it is resumed", e.ID))
+	}
+	ora := time.Now()
+	if err := e.InPeriod(ora); err != nil {
+		return rifiuta(tutti, err)
+	}
+	if err := e.InWindow(ora); err != nil {
+		return rifiuta(tutti, err)
+	}
+	if err := e.Ammesso(s, o); err != nil {
+		return rifiuta(tutti, err)
 	}
 	for _, t := range targets {
 		if t == "" {
@@ -44,12 +58,14 @@ func controlla(kind string, targets []string) (string, error) {
 			return rifiuta(t, err)
 		}
 	}
+	// il ritmo di nmap delle regole
+	s.MaxRate, s.Timing = e.MaxRate, e.Timing
 	return id, nil
 }
 
 func registraScan(s *audit.Scan) error {
 	e, err := Load(s.Engagement)
-	if err != nil || e.Status != Open {
+	if err != nil || e.Status == Closed {
 		// incarico tolto o chiuso dopo lo scan: lo scan resta nello storico
 		return nil
 	}

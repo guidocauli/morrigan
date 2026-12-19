@@ -16,6 +16,8 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/guidocauli/morrigan/internal/audit"
 )
 
 // un incarico con scan, rilievi di ogni tipo e testi scomodi
@@ -29,7 +31,7 @@ func incaricoPieno(t *testing.T) *Engagement {
 	}
 	_ = SetActive(e.ID)
 	Install()
-	_, _ = controlla("ports", []string{"8.8.8.8"})
+	_, _ = controlla(&audit.Scan{Kind: audit.KindPorts}, audit.Options{}, []string{"8.8.8.8"})
 	s := scanPorte("20261219-100000-000-ports", time.Now(), true, "")
 	s.Engagement = e.ID
 	if err := registraScan(s); err != nil {

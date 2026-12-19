@@ -171,7 +171,9 @@ func (n *navigatore) Sostituisci(titolo string, corpo fyne.CanvasObject) {
 		n.Apri(titolo, corpo)
 		return
 	}
-	n.attiva.pila[len(n.attiva.pila)-1] = &dettaglio{titolo, corpo}
+	// lo stesso dettaglio (la cronologia lo ritrova aggiornato)
+	d := n.attiva.pila[len(n.attiva.pila)-1]
+	d.titolo, d.corpo = titolo, corpo
 	n.mostra()
 }
 

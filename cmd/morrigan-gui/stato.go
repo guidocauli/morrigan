@@ -37,6 +37,8 @@ type Lavoro struct {
 }
 
 type stato struct {
+	// poi: da chiamare alla fine dello scan in corso (verifica di un rilievo)
+	poi func(*audit.Scan, error)
 	dir string
 	app fyne.App
 	win fyne.Window
@@ -285,9 +287,22 @@ func (s *stato) progresso(p float64, task string) {
 	})
 }
 
+// avviaPoi: lo scan e, alla fine, una funzione (con lo scan e l'errore).
+func (s *stato) avviaPoi(o audit.Options, poi func(*audit.Scan, error)) {
+	if s.Lavoro != nil {
+		return
+	}
+	s.poi = poi
+	s.avvia(o)
+}
+
 func (s *stato) fine(scan *audit.Scan, err error) {
 	s.Lavoro = nil
 	s.annulla = nil
+	if p := s.poi; p != nil {
+		s.poi = nil
+		defer p(scan, err)
+	}
 	if err != nil && !errors.Is(err, audit.ErrCancelled) {
 		s.Errore = err.Error()
 	}

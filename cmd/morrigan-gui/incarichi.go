@@ -13,6 +13,8 @@ import (
 	"net/url"
 	"os"
 	"path/filepath"
+	"sort"
+	"strconv"
 	"strings"
 	"time"
 
@@ -38,6 +40,8 @@ func paginaIncarichi() fyne.CanvasObject {
 	scelta.PlaceHolder = T("eng_nessuno")
 	nuovo := pulsante(T("eng_nuovo"), func() { formIncarico(nil) })
 	report := pulsanteLieve(T("eng_report"), nil)
+	sospendi := pulsanteLieve("", nil)
+	sospendi.Hide()
 	modifica := pulsanteLieve(T("eng_modifica"), nil)
 	attiva := pulsanteLieve("", nil)
 	chiudi := pulsanteLieve("", nil)
@@ -67,8 +71,17 @@ func paginaIncarichi() fyne.CanvasObject {
 	larg := []float32{64, 84, 150, 200, 0, 60}
 	testaRil := intestazione(larg, T("eng_f_id"), T("eng_f_gravita"), T("eng_f_stato"), T("eng_f_risorsa"), T("eng_f_titolo"), "")
 	elencoRil := container.NewVBox()
-	schedaRil := container.NewBorder(container.NewVBox(container.NewBorder(nil, nil, nil, aggiungiRil, filtro), testaRil), nil, nil, nil,
+	cercaRil := widget.NewEntry()
+	cercaRil.SetPlaceHolder(T("eng_f_cerca"))
+	schedaRil := container.NewBorder(container.NewVBox(container.NewBorder(nil, nil, nil, aggiungiRil,
+		container.NewGridWithColumns(2, filtro, cercaRil)), testaRil), nil, nil, nil,
 		container.NewVScroll(elencoRil))
+
+	// --- risorse: gli host e i nomi dei rilievi ---
+	elencoRis := container.NewVBox()
+	schedaRis := container.NewBorder(container.NewVBox(paragrafo(T("eng_ris_aiuto"), "placeholder"),
+		intestazione([]float32{220, 90, 110, 0, 280}, T("eng_f_risorsa"), T("eng_ris_aperti"), T("eng_f_gravita"), T("eng_ris_visto"), "")),
+		nil, nil, nil, container.NewVScroll(elencoRis))
 
 	// --- registro ---
 	verifica := pulsanteLieve(T("eng_verifica"), nil)
@@ -91,6 +104,7 @@ func paginaIncarichi() fyne.CanvasObject {
 
 	tabs := schede(
 		container.NewTabItem(T("eng_tab_rilievi"), schedaRil),
+		container.NewTabItem(T("eng_tab_risorse"), schedaRis),
 		container.NewTabItem(T("eng_tab_registro"), schedaReg),
 		container.NewTabItem(T("eng_tab_perimetro"), schedaPer),
 	)
@@ -104,9 +118,20 @@ func paginaIncarichi() fyne.CanvasObject {
 		elencoRil.Objects = nil
 		f := stati[max(0, filtro.SelectedIndex())]
 		n := 0
+		parole := strings.Fields(strings.ToLower(cercaRil.Text))
 		for _, r := range rilievi {
 			if f != "" && r.Status != f && !(f == "open" && engage.OpenStatus(r.Status)) {
 				continue
+			}
+			if len(parole) > 0 {
+				testo := strings.ToLower(r.ID + " " + r.Title + " " + r.Asset + " " + r.CVE + " " + r.Owner)
+				salta := false
+				for _, p := range parole {
+					salta = salta || !strings.Contains(testo, p)
+				}
+				if salta {
+					continue
+				}
 			}
 			if n++; n > maxRighe {
 				elencoRil.Add(paragrafo(T("eng_altre_righe", maxRighe), "placeholder"))
@@ -138,6 +163,93 @@ func paginaIncarichi() fyne.CanvasObject {
 		elencoRil.Refresh()
 	}
 	filtro.OnChanged = func(string) { disegnaRilievi() }
+	cercaRil.OnChanged = func(string) { disegnaRilievi() }
+
+	// le risorse: per host (o nome), rilievi aperti e il più grave
+	disegnaRisorse := func() {
+		elencoRis.Objects = nil
+		type ris struct {
+			nome          string
+			aperti, tutti int
+			grave         string
+			visto         time.Time
+		}
+		per := map[string]*ris{}
+		var ordine []string
+		for _, r := range rilievi {
+			h := hostDiRisorsa(r.Asset)
+			if h == "" {
+				h = r.Asset
+			}
+			if h == "" {
+				continue
+			}
+			x := per[h]
+			if x == nil {
+				x = &ris{nome: h, grave: engage.SevInfo}
+				per[h] = x
+				ordine = append(ordine, h)
+			}
+			x.tutti++
+			if engage.OpenStatus(r.Status) {
+				x.aperti++
+				if engage.SeverityRank(r.Severity) < engage.SeverityRank(x.grave) {
+					x.grave = r.Severity
+				}
+			}
+			if r.LastSeen.After(x.visto) {
+				x.visto = r.LastSeen
+			}
+		}
+		sort.SliceStable(ordine, func(i, j int) bool {
+			a, b := per[ordine[i]], per[ordine[j]]
+			if a.aperti > 0 != (b.aperti > 0) {
+				return a.aperti > 0
+			}
+			if engage.SeverityRank(a.grave) != engage.SeverityRank(b.grave) {
+				return engage.SeverityRank(a.grave) < engage.SeverityRank(b.grave)
+			}
+			return a.aperti > b.aperti
+		})
+		for _, k := range ordine {
+			x := per[k]
+			nome := x.nome
+			grav, imp := "—", widget.LowImportance
+			if x.aperti > 0 {
+				grav, imp = T("eng_g_"+x.grave), impCVE(x.grave)
+			}
+			mostra := pulsanteLieve(T("eng_tab_rilievi"), func() {
+				cercaRil.SetText(nome)
+				filtro.SetSelectedIndex(0)
+				tabs.SelectIndex(0)
+			})
+			var azioni []fyne.CanvasObject
+			azioni = append(azioni, mostra)
+			if h := hostDiRisorsa(nome); h != "" {
+				var altro *widget.Button
+				altro = pulsanteLieve("⋯", func() { menuRisorsa(h, altro) })
+				verifica := pulsanteLieve(T("eng_ris_verifica"), func() {
+					if st.IncaricoAttivo != mostrato.ID {
+						dialog.ShowInformation(T("eng_f_verifica"), T("eng_f_verifica_non_attivo"), st.win)
+						return
+					}
+					st.avvia(audit.Options{Kind: audit.KindPorts, Target: h, Profile: audit.ProfileFootprint})
+				})
+				azioni = append(azioni, verifica, altro)
+			}
+			visto := "—"
+			if !x.visto.IsZero() {
+				visto = dataBreve(x.visto.Local())
+			}
+			elencoRis.Add(riga([]float32{220, 90, 110, 0, 280}, cella(nome, widget.MediumImportance),
+				cella(fmt.Sprintf("%d / %d", x.aperti, x.tutti), widget.MediumImportance), cella(grav, imp),
+				cella(visto, widget.LowImportance), container.NewHBox(azioni...)))
+		}
+		if len(ordine) == 0 {
+			elencoRis.Add(vuoto(T("eng_nessun_rilievo")))
+		}
+		elencoRis.Refresh()
+	}
 
 	disegnaRegistro := func() {
 		elencoReg.Objects = nil
@@ -192,6 +304,7 @@ func paginaIncarichi() fyne.CanvasObject {
 		voce("eng_perimetro", strings.Join(e.Scope, "\n"))
 		voce("eng_esclusi", strings.Join(e.Exclude, "\n"))
 		voce("eng_regole", e.Rules)
+		voce("rep_regole_applicate", e.RulesText())
 		voce("eng_note", e.Notes)
 		voce("eng_cartella", engage.Dir(e.ID))
 		dettagli.Refresh()
@@ -232,6 +345,7 @@ func paginaIncarichi() fyne.CanvasObject {
 				tRisolti.Numero(risolti, cOK)
 				tAzioni.Numero(len(l), cTesto)
 				disegnaRilievi()
+				disegnaRisorse()
 				disegnaRegistro()
 			})
 		}()
@@ -245,8 +359,8 @@ func paginaIncarichi() fyne.CanvasObject {
 			if e.ID == st.IncaricoAttivo {
 				nomi[i] = "● " + nomi[i]
 			}
-			if e.Status == engage.Closed {
-				nomi[i] += " · " + T("eng_stato_closed")
+			if e.Status != engage.Open {
+				nomi[i] += " · " + T("eng_stato_"+e.Status)
 			}
 			if e.ID == st.IncaricoScelto {
 				i0 = i
@@ -270,6 +384,7 @@ func paginaIncarichi() fyne.CanvasObject {
 			attiva.Hide()
 			chiudi.Hide()
 			report.Hide()
+			sospendi.Hide()
 			impostaParagrafo(statoAttivo, "", "placeholder")
 			return
 		}
@@ -296,8 +411,29 @@ func paginaIncarichi() fyne.CanvasObject {
 			attiva.OnTapped = func() { st.attivaIncarico(e.ID) }
 			impostaParagrafo(statoAttivo, T("eng_attivo_no"), "placeholder")
 		}
-		abilita(attiva, e.Status == engage.Open)
-		if e.Status == engage.Open {
+		abilita(attiva, e.Status != engage.Closed)
+		if e.Status == engage.Paused {
+			impostaParagrafo(statoAttivo, T("eng_sospeso"), "warning")
+		}
+		switch e.Status {
+		case engage.Open:
+			sospendi.SetText(T("eng_sospendi"))
+			sospendi.OnTapped = func() {
+				// sospendere ferma anche lo scan in corso (regole di ingaggio)
+				if st.Lavoro != nil && st.IncaricoAttivo == e.ID {
+					st.ferma()
+				}
+				st.esitoIncarico(engage.Pause(e.ID))
+			}
+			sospendi.Show()
+		case engage.Paused:
+			sospendi.SetText(T("eng_riprendi"))
+			sospendi.OnTapped = func() { st.esitoIncarico(engage.Resume(e.ID)) }
+			sospendi.Show()
+		default:
+			sospendi.Hide()
+		}
+		if e.Status != engage.Closed {
 			chiudi.SetText(T("eng_chiudi"))
 			chiudi.OnTapped = func() {
 				dialog.ShowConfirm(T("eng_chiudi"), T("eng_chiudi_conferma", e.Name), func(ok bool) {
@@ -358,7 +494,7 @@ func paginaIncarichi() fyne.CanvasObject {
 	aggiorna()
 
 	testa := container.NewVBox(aiuto,
-		container.NewBorder(nil, nil, titoletto(T("eng_incarico")), container.NewHBox(report, modifica, attiva, chiudi, nuovo), scelta),
+		container.NewBorder(nil, nil, titoletto(T("eng_incarico")), container.NewHBox(report, modifica, sospendi, attiva, chiudi, nuovo), scelta),
 		statoAttivo, widget.NewSeparator())
 	return container.NewBorder(testa, nil, nil, nil, corpo)
 }
@@ -465,6 +601,49 @@ func formIncarico(e *engage.Engagement) {
 	regole := multi(e.Rules, 3)
 	regole.SetPlaceHolder(T("eng_regole_segnaposto"))
 	note := multi(e.Notes, 2)
+	// regole applicate agli scan
+	giorni := make([]*widget.Check, 7)
+	rigaGiorni := container.NewHBox()
+	for i := range giorni {
+		giorni[i] = widget.NewCheck(T(fmt.Sprintf("eng_giorno_%d", i+1)), nil)
+		giorni[i].SetChecked(len(e.Days) == 0)
+		rigaGiorni.Add(giorni[i])
+	}
+	for _, d := range e.Days {
+		giorni[d-1].SetChecked(true)
+	}
+	ore := widget.NewEntry()
+	ore.SetText(e.Hours)
+	ore.SetPlaceHolder("09:00-18:00")
+	profili := make([]*widget.Check, len(audit.Profiles))
+	rigaProfili := container.NewHBox()
+	for i, p := range audit.Profiles {
+		profili[i] = widget.NewCheck(T("mr_profilo_"+p), nil)
+		profili[i].SetChecked(len(e.Profiles) == 0)
+		for _, x := range e.Profiles {
+			if x == p {
+				profili[i].SetChecked(true)
+			}
+		}
+		rigaProfili.Add(profili[i])
+	}
+	noPriv := widget.NewCheck(T("eng_no_privilegi"), nil)
+	noPriv.SetChecked(e.NoPrivileged)
+	noOsint := widget.NewCheck(T("eng_no_osint_attivo"), nil)
+	noOsint.SetChecked(e.NoActiveOSINT)
+	maxRate := widget.NewEntry()
+	if e.MaxRate > 0 {
+		maxRate.SetText(strconv.Itoa(e.MaxRate))
+	}
+	maxRate.SetPlaceHolder(T("eng_senza_limite"))
+	tempi := []string{"", "4", "3", "2"}
+	ritmo := widget.NewSelect([]string{T("eng_tempi_default"), "T4", "T3", "T2"}, nil)
+	ritmo.SetSelectedIndex(0)
+	for i, x := range tempi {
+		if x == e.Timing {
+			ritmo.SetSelectedIndex(i)
+		}
+	}
 	usa := widget.NewCheck(T("eng_rendi_attivo"), nil)
 	usa.SetChecked(nuovo)
 	errore := paragrafo("", "error")
@@ -476,7 +655,13 @@ func formIncarico(e *engage.Engagement) {
 		container.NewGridWithColumns(2, campo(T("eng_dal"), dal), campo(T("eng_al"), al)),
 		paragrafo(T("eng_perimetro_aiuto"), "placeholder"),
 		container.NewGridWithColumns(2, campo(T("eng_perimetro"), perimetro), campo(T("eng_esclusi"), esclusi)),
-		campo(T("eng_regole"), regole), campo(T("eng_note"), note), usa, errore)
+		campo(T("eng_regole"), regole),
+		widget.NewSeparator(), titoletto(T("rep_regole_applicate")), paragrafo(T("eng_regole_aiuto"), "placeholder"),
+		campo(T("eng_giorni"), container.NewHScroll(rigaGiorni)),
+		container.NewGridWithColumns(3, campo(T("eng_ore"), ore), campo(T("eng_max_rate"), maxRate), campo(T("eng_tempi"), ritmo)),
+		campo(T("eng_profili"), container.NewHScroll(rigaProfili)),
+		noPriv, noOsint, widget.NewSeparator(),
+		campo(T("eng_note"), note), usa, errore)
 	if !nuovo {
 		usa.Hide()
 	}
@@ -500,6 +685,40 @@ func formIncarico(e *engage.Engagement) {
 		}
 		q.Scope, q.Exclude = []string{perimetro.Text}, []string{esclusi.Text}
 		q.Rules, q.Notes = strings.TrimSpace(regole.Text), strings.TrimSpace(note.Text)
+		q.Days, q.Profiles = nil, nil
+		for i, c := range giorni {
+			if c.Checked {
+				q.Days = append(q.Days, i+1)
+			}
+		}
+		if len(q.Days) == 0 {
+			impostaParagrafo(errore, T("eng_nessun_giorno"), "error")
+			return
+		}
+		for i, c := range profili {
+			if c.Checked {
+				q.Profiles = append(q.Profiles, audit.Profiles[i])
+			}
+		}
+		if len(q.Profiles) == 0 {
+			impostaParagrafo(errore, T("eng_nessun_profilo"), "error")
+			return
+		}
+		if len(q.Profiles) == len(audit.Profiles) {
+			q.Profiles = nil
+		}
+		q.Hours = strings.TrimSpace(ore.Text)
+		q.NoPrivileged, q.NoActiveOSINT = noPriv.Checked, noOsint.Checked
+		q.MaxRate = 0
+		if t := strings.TrimSpace(maxRate.Text); t != "" {
+			n, err := strconv.Atoi(t)
+			if err != nil || n < 0 {
+				impostaParagrafo(errore, T("eng_max_rate_errato"), "error")
+				return
+			}
+			q.MaxRate = n
+		}
+		q.Timing = tempi[max(0, ritmo.SelectedIndex())]
 		if nuovo {
 			q.ID = engage.Slug(q.Name)
 			// un nome già usato: -2, -3…
@@ -531,7 +750,7 @@ func formIncarico(e *engage.Engagement) {
 	}
 	d = dialog.NewCustomWithoutButtons(titolo, container.NewBorder(nil, container.NewHBox(layout.NewSpacer(), annulla, salva), nil, nil,
 		container.NewVScroll(corpo)), st.win)
-	d.Resize(fyne.NewSize(720, 640))
+	d.Resize(fyne.NewSize(780, min(820, st.win.Canvas().Size().Height-40)))
 	d.Show()
 }
 
@@ -766,10 +985,26 @@ func vistaRilievo(id string, f *engage.Finding) fyne.CanvasObject {
 		for i := len(f.Evidence) - 1; i >= 0; i-- {
 			e := f.Evidence[i]
 			t := strings.TrimSpace(dataBreve(e.Time.Local()) + "  " + e.Text)
-			if e.Scan != "" {
+			switch {
+			case e.Scan != "":
 				scan := e.Scan
 				prove.Add(container.NewBorder(nil, nil, nil, pulsanteLieve(T("nav_apri_scan"), func() { st.apri(scan) }), cellaPiccola(t, widget.MediumImportance)))
-			} else {
+			case e.File != "":
+				ev := e
+				esitoImpronta := cellaPiccola("sha256 "+e.SHA256, widget.LowImportance)
+				controlla := pulsanteLieve(T("eng_f_impronta"), func() {
+					if err := engage.VerifyEvidence(id, ev); err != nil {
+						impostaCella(esitoImpronta, err.Error(), widget.DangerImportance)
+					} else {
+						impostaCella(esitoImpronta, T("eng_f_impronta_ok", ev.SHA256), widget.SuccessImportance)
+					}
+				})
+				apri := pulsanteLieve(T("eng_apri"), func() {
+					st.apriURL((&url.URL{Scheme: "file", Path: filepath.ToSlash(engage.EvidencePath(id, ev))}).String())
+				})
+				prove.Add(container.NewBorder(nil, nil, nil, container.NewHBox(apri, controlla),
+					container.NewVBox(cellaPiccola(t+"  · "+ev.File, widget.MediumImportance), esitoImpronta)))
+			default:
 				prove.Add(cellaPiccola(t, widget.MediumImportance))
 			}
 		}
@@ -821,13 +1056,58 @@ func vistaRilievo(id string, f *engage.Finding) fyne.CanvasObject {
 		nav.Sostituisci(nf.ID+" · "+nf.Title, vistaRilievo(id, nf))
 	})
 	_ = esito
+	var vista fyne.CanvasObject
+	// la vista rifatta se è ancora quella in cima
+	rinfresca := func() {
+		nf, err := engage.FindFinding(id, f.ID)
+		if err != nil || nav.attiva == nil || len(nav.attiva.pila) == 0 || nav.attiva.pila[len(nav.attiva.pila)-1].corpo != vista {
+			return
+		}
+		nav.Sostituisci(nf.ID+" · "+nf.Title, vistaRilievo(id, nf))
+	}
+	allega := pulsanteLieve(T("eng_f_allega"), func() {
+		scegliFile(T("eng_f_allega"), "", nil, func(p string) {
+			if _, err := engage.AttachEvidence(id, f.ID, p, ""); err != nil {
+				st.mostraErrore(err)
+				return
+			}
+			st.caricaIncarichi()
+			rinfresca()
+		})
+	})
+	azioni := []fyne.CanvasObject{allega}
+	if o, err := engage.RetestOptions(f); err == nil {
+		verifica := pulsanteLieve(T("eng_f_verifica"), nil)
+		verifica.OnTapped = func() {
+			if st.IncaricoAttivo != id {
+				dialog.ShowInformation(T("eng_f_verifica"), T("eng_f_verifica_non_attivo"), st.win)
+				return
+			}
+			if st.Lavoro != nil {
+				dialog.ShowInformation(T("eng_f_verifica"), T("eng_f_verifica_occupato"), st.win)
+				return
+			}
+			verifica.Disable()
+			verifica.SetText(T("eng_f_verifica_in_corso"))
+			st.avviaPoi(o, func(_ *audit.Scan, err error) {
+				verifica.Enable()
+				verifica.SetText(T("eng_f_verifica"))
+				if err == nil {
+					rinfresca()
+				}
+			})
+		}
+		azioni = append(azioni, verifica)
+	}
+	azioni = append(azioni, salva)
 	corpo := container.NewVBox(titolo, sotto,
 		container.NewHBox(link...), widget.NewSeparator(),
 		container.NewGridWithColumns(2, campo(T("eng_f_stato"), stato), campo(T("eng_f_gravita"), gravita)),
 		container.NewGridWithColumns(2, campo(T("eng_f_responsabile"), resp), campo(T("eng_f_scadenza"), scad)),
 		campo(T("eng_f_raccomandazione"), racc), campo(T("eng_f_nota"), nota), campo(T("eng_f_prova"), prova), errore,
 		widget.NewSeparator(), info)
-	return vistaDettaglio([]fyne.CanvasObject{salva}, container.NewVScroll(corpo))
+	vista = vistaDettaglio(azioni, container.NewVScroll(corpo))
+	return vista
 }
 
 func fonteRilievo(s string) string {

@@ -176,6 +176,10 @@ func scanARP(ctx context.Context, target string, priv bool, s *Scan) ([]Device, 
 	var devs []Device
 	if _, err := Find("arp-scan"); err == nil && priv {
 		args := []string{"--plain", "--ignoredups", "--retry=2", "--interface=" + n.Interface, n.CIDR}
+		if s.MaxRate > 0 {
+			// arp-scan misura in bit al secondo: un pacchetto ARP ~ 512 bit
+			args = append([]string{"--bandwidth=" + strconv.Itoa(s.MaxRate*512)}, args...)
+		}
 		s.Command = "arp-scan " + strings.Join(args, " ")
 		out, err := execTool(ctx, true, nil, "arp-scan", args...)
 		if err != nil {
@@ -190,7 +194,8 @@ func scanARP(ctx context.Context, target string, priv bool, s *Scan) ([]Device, 
 		}
 		cmd := ""
 		if _, err := Find("nmap"); err == nil {
-			args := []string{"-sn", "-n", "-T4", "--max-retries", "1", n.CIDR}
+			args := Ritmo([]string{"-sn", "-n", "-T4", "--max-retries", "1"}, s.Timing, s.MaxRate)
+			args = append(args, n.CIDR)
 			cmd = "nmap " + strings.Join(args, " ") + "; "
 			if _, err := execTool(ctx, priv, nil, "nmap", args...); err != nil {
 				return nil, err

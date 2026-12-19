@@ -31,6 +31,8 @@ const (
 	ActLeave    = "leave"    // incarico non più attivo
 	ActClose    = "close"    // incarico chiuso
 	ActReopen   = "reopen"   // incarico riaperto
+	ActPause    = "pause"    // incarico sospeso: scan fermati
+	ActResume   = "resume"   // incarico ripreso
 	ActScan     = "scan"     // scan eseguito
 	ActRefused  = "refused"  // scan rifiutato (fuori perimetro o periodo)
 	ActFinding  = "finding"  // rilievo creato o cambiato

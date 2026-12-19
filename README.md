@@ -231,6 +231,8 @@ Windows e macOS.
                [--client C] [--auth RIF] [--by CHI] [--from DATA] [--to DATA] [--rules T] [--use]
     engagement edit ID … | show|log|verify [ID] | use ID | leave | close|reopen ID
     engagement check BERSAGLIO [ID] | note TESTO
+    engagement pause|resume ID  sospende (ogni scan fermato) e riprende
+    finding verify ID | attach ID FILE [--note N]
     engagement report [ID] [--format pdf|html|docx|md|json|csv] [--summary]
                [--status S,…|open] [--min-severity S] [--no-log] [-o FILE|-]
     findings [--status STATO|open] [--engagement ID]
@@ -301,8 +303,28 @@ HTML stampabile, Word (.docx, si apre anche con LibreOffice), Markdown, JSON
 con tutti i dati, CSV dei rilievi. I report vanno nella cartella dei report,
 sotto l'incarico; ognuno resta nel registro con la sua impronta SHA-256.
 
+**Regole di ingaggio applicate.** Oltre al testo delle regole, l'incarico
+ha regole che Morrigan fa rispettare a ogni scan: giorni e ore ammessi (anche
+a cavallo della mezzanotte), profili del port scan ammessi (per esempio
+niente `vuln`), niente scan con i privilegi, niente moduli attivi sulla
+superficie esterna, ritmo di nmap e arp-scan (pacchetti al secondo, tempi
+T2-T4). Uno scan fuori regola viene fermato prima di partire e resta nel
+registro. **Sospendi** ferma subito lo scan in corso e ogni scan successivo
+finché l'incarico non riprende.
+
+**Verifica e prove.** Dal rilievo, «Verifica ora» (o `morrigan finding
+verify`) rifà lo scan che l'ha trovato, stretto sulla sua porta: dentro
+l'incarico attivo, con perimetro e regole. Se il rilievo non c'è più ed era
+risolto diventa verificato; se c'è ancora la verifica è una prova in più (e
+un rilievo risolto viene riaperto). Le verifiche usano solo gli script sicuri
+dei profili footprint e vuln di nmap: niente forza bruta, niente exploit,
+niente DoS. I file allegati a un rilievo (schermate, output, documenti) si
+copiano nella cartella dell'incarico con la loro impronta SHA-256, registrata
+nel registro e nel report; l'impronta si ricontrolla dal rilievo. La scheda
+**Risorse** raccoglie i rilievi per host, i più gravi in cima.
+
 I dati stanno nella cartella dei dati, in `engagements/ID/`
-(`engagement.json`, `log.jsonl`, `findings.json`).
+(`engagement.json`, `log.jsonl`, `findings.json`, `evidence/`).
 
 ## Cartelle
 

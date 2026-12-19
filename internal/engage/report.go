@@ -361,6 +361,7 @@ func (r *Report) Documento() []Blocco {
 	if e.Rules != "" {
 		pk = append(pk, [2]string{t("eng_regole"), e.Rules})
 	}
+	pk = append(pk, [2]string{t("rep_regole_applicate"), e.RulesText()})
 	add(Blocco{Tipo: "chiavi", Chiavi: pk})
 	if len(r.Scans) > 0 {
 		add(Blocco{Tipo: "sottosezione", Testo: t("rep_scan_eseguiti", len(r.Scans))})
@@ -372,7 +373,11 @@ func (r *Report) Documento() []Blocco {
 			} else if a.Detail != "" {
 				esito = Cella{a.Detail, "dim"}
 			}
-			righe = append(righe, []Cella{{giorno(a.Time), "dim"}, {audit.KindName(a.Kind), ""}, {a.Target, ""}, {a.Operator, "dim"}, esito})
+			tipo := audit.KindName(a.Kind)
+			if pr := a.Data["profile"]; pr != "" {
+				tipo += " · " + pr
+			}
+			righe = append(righe, []Cella{{giorno(a.Time), "dim"}, {tipo, ""}, {a.Target, ""}, {a.Operator, "dim"}, esito})
 		}
 		add(Blocco{Tipo: "tabella", Intest: []string{t("rep_quando"), t("rep_tipo_scan"), t("rep_bersaglio"), t("rep_operatore"), t("rep_esito")},
 			Righe: righe, Pesi: []float64{2.6, 2, 3.5, 2, 2.5}})
@@ -435,7 +440,11 @@ func (r *Report) Documento() []Blocco {
 			if len(f.Evidence) > 0 {
 				righe := [][]Cella{}
 				for _, p := range f.Evidence {
-					righe = append(righe, []Cella{{giorno(p.Time), "dim"}, {p.Scan, "dim"}, {p.Text, ""}})
+					testo := p.Text
+					if p.File != "" {
+						testo += "\n" + p.File + "\nsha256 " + p.SHA256
+					}
+					righe = append(righe, []Cella{{giorno(p.Time), "dim"}, {p.Scan, "dim"}, {testo, ""}})
 				}
 				add(Blocco{Tipo: "tabella", Intest: []string{t("eng_f_prove"), t("rep_scan"), ""}, Righe: righe, Pesi: []float64{2.6, 3, 6}, Monospazio: true})
 			}

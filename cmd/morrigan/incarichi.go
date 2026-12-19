@@ -16,19 +16,24 @@
 package main
 
 import (
+	"context"
 	"fmt"
 	"os"
+	"os/signal"
+	"strconv"
 	"strings"
+	"syscall"
 	"time"
 
 	"github.com/guidocauli/morrigan/internal/audit"
 	"github.com/guidocauli/morrigan/internal/engage"
 	"github.com/guidocauli/morrigan/internal/i18n"
+	"github.com/guidocauli/morrigan/internal/paths"
 )
 
-const usoIncarichi = "engagement [list] | new NAME --scope R[,R] [--exclude R] [--kind audit|blue|red|purple] [--client C] [--auth REF] [--by WHO] [--from DATE] [--to DATE] [--rules TEXT] [--id ID] [--use] | edit ID [options] | show|log|verify [ID] | use ID | leave | close|reopen ID | check TARGET [ID] | note TEXT | report [ID] [--format pdf|html|docx|md|json|csv] [--summary] [--status S,…|open] [--min-severity S] [--no-log] [-o FILE]"
+const usoIncarichi = "engagement [list] | new NAME --scope R[,R] [--exclude R] [--kind audit|blue|red|purple] [--client C] [--auth REF] [--by WHO] [--from DATE] [--to DATE] [--rules TEXT] [--days 1-5] [--hours 09:00-18:00] [--profiles P,P] [--max-rate N] [--timing 2|3|4] [--no-privileged|--allow-privileged] [--no-active-osint|--allow-active-osint] [--id ID] [--use] | edit ID [options] | show|log|verify [ID] | use ID | leave | close|reopen|pause|resume ID | check TARGET [ID] | note TEXT | report [ID] [--format pdf|html|docx|md|json|csv] [--summary] [--status S,…|open] [--min-severity S] [--no-log] [-o FILE]"
 
-const usoRilievi = "findings [--status S|open] [--engagement ID] | finding show ID | finding set ID [--status S] [--severity S] [--owner O] [--due DATE] [--title T] [--asset A] [--recommendation R] [--note N] [--evidence T] | finding add --title T [--severity S] [--asset A] [--description D] [--recommendation R] | finding import SCAN"
+const usoRilievi = "findings [--status S|open] [--engagement ID] | finding show ID | finding set ID [--status S] [--severity S] [--owner O] [--due DATE] [--title T] [--asset A] [--recommendation R] [--note N] [--evidence T] | finding add --title T [--severity S] [--asset A] [--description D] [--recommendation R] | finding import SCAN | finding verify ID | finding attach ID FILE [--note N]"
 
 // opzioni comuni a new ed edit
 type opzioniIncarico struct {
@@ -39,6 +44,10 @@ type opzioniIncarico struct {
 	from, to                 *time.Time
 	usa                      bool
 	resto                    []string
+	// regole applicate
+	giorni, ore, profili, ritmo *string
+	maxRate                     *int
+	privilegi, osintAttivo      *bool
 }
 
 func leggiData(s string) (time.Time, error) {
@@ -73,6 +82,21 @@ func leggiOpzioniIncarico(args []string) (*opzioniIncarico, error) {
 			o.usa = true
 			continue
 		}
+		bv := func(v bool) *bool { return &v }
+		switch a {
+		case "--no-privileged":
+			o.privilegi = bv(false)
+			continue
+		case "--allow-privileged":
+			o.privilegi = bv(true)
+			continue
+		case "--no-active-osint":
+			o.osintAttivo = bv(false)
+			continue
+		case "--allow-active-osint":
+			o.osintAttivo = bv(true)
+			continue
+		}
 		v, err := valore()
 		if err != nil {
 			return nil, err
@@ -98,6 +122,20 @@ func leggiOpzioniIncarico(args []string) (*opzioniIncarico, error) {
 			o.notes = str(v)
 		case "--id":
 			o.id = str(v)
+		case "--days":
+			o.giorni = str(v)
+		case "--hours":
+			o.ore = str(v)
+		case "--profiles":
+			o.profili = str(v)
+		case "--timing":
+			o.ritmo = str(v)
+		case "--max-rate":
+			n, err := strconv.Atoi(v)
+			if err != nil || n < 0 {
+				return nil, i18n.Errorf("invalid number: %s", v)
+			}
+			o.maxRate = &n
 		case "--from", "--to":
 			t, err := leggiData(v)
 			if err != nil {
@@ -115,7 +153,65 @@ func leggiOpzioniIncarico(args []string) (*opzioniIncarico, error) {
 	return o, nil
 }
 
-func (o *opzioniIncarico) applica(e *engage.Engagement) {
+// leggiGiorni: "1-5", "1,3,5", "" (tutti)
+func leggiGiorni(s string) ([]int, error) {
+	var out []int
+	for _, x := range strings.Split(strings.ReplaceAll(s, " ", ""), ",") {
+		if x == "" {
+			continue
+		}
+		da, a := x, x
+		if i := strings.IndexByte(x, '-'); i > 0 {
+			da, a = x[:i], x[i+1:]
+		}
+		d, e1 := strconv.Atoi(da)
+		f, e2 := strconv.Atoi(a)
+		if e1 != nil || e2 != nil || d < 1 || f > 7 || d > f {
+			return nil, i18n.Errorf("invalid days: %s (1 Monday … 7 Sunday, e.g. 1-5)", s)
+		}
+		for n := d; n <= f; n++ {
+			out = append(out, n)
+		}
+	}
+	return out, nil
+}
+
+func (o *opzioniIncarico) applica(e *engage.Engagement) error {
+	if o.giorni != nil {
+		g, err := leggiGiorni(*o.giorni)
+		if err != nil {
+			return err
+		}
+		e.Days = g
+	}
+	if o.ore != nil {
+		e.Hours = strings.TrimSpace(*o.ore)
+	}
+	if o.profili != nil {
+		e.Profiles = nil
+		for _, p := range strings.Split(*o.profili, ",") {
+			if p = strings.TrimSpace(p); p != "" {
+				e.Profiles = append(e.Profiles, p)
+			}
+		}
+	}
+	if o.ritmo != nil {
+		e.Timing = strings.TrimPrefix(strings.TrimSpace(*o.ritmo), "T")
+	}
+	if o.maxRate != nil {
+		e.MaxRate = *o.maxRate
+	}
+	if o.privilegi != nil {
+		e.NoPrivileged = !*o.privilegi
+	}
+	if o.osintAttivo != nil {
+		e.NoActiveOSINT = !*o.osintAttivo
+	}
+	o.applicaTesti(e)
+	return nil
+}
+
+func (o *opzioniIncarico) applicaTesti(e *engage.Engagement) {
 	set := func(dst *string, v *string) {
 		if v != nil {
 			*dst = *v
@@ -190,7 +286,9 @@ func cmdIncarichi(args []string) error {
 		if o.id != nil {
 			e.ID = *o.id
 		}
-		o.applica(e)
+		if err := o.applica(e); err != nil {
+			return err
+		}
 		if _, err := engage.Load(engage.Slug(e.Name)); err == nil && e.ID == "" {
 			return i18n.Errorf("an engagement %s already exists: choose another id with --id", engage.Slug(e.Name))
 		}
@@ -224,7 +322,9 @@ func cmdIncarichi(args []string) error {
 		if err != nil {
 			return err
 		}
-		o.applica(e)
+		if err := o.applica(e); err != nil {
+			return err
+		}
 		if err := engage.Save(e); err != nil {
 			return err
 		}
@@ -250,12 +350,17 @@ func cmdIncarichi(args []string) error {
 		return engage.SetActive(resto[0])
 	case "leave", "none":
 		return engage.SetActive("")
-	case "close", "reopen":
+	case "close", "reopen", "pause", "resume":
 		if len(resto) == 0 {
 			return i18n.Errorf("usage: morrigan %s", usoIncarichi)
 		}
-		if sub == "close" {
+		switch sub {
+		case "close":
 			return engage.Close(resto[0])
+		case "pause":
+			return engage.Pause(resto[0])
+		case "resume":
+			return engage.Resume(resto[0])
 		}
 		return engage.Reopen(resto[0])
 	case "log":
@@ -352,6 +457,7 @@ func mostraIncarico(e *engage.Engagement, f []*engage.Finding) {
 	riga("eng_perimetro", strings.Join(e.Scope, " "))
 	riga("eng_esclusi", strings.Join(e.Exclude, " "))
 	riga("eng_regole", e.Rules)
+	riga("rep_regole_applicate", e.RulesText())
 	riga("eng_note", e.Notes)
 	if len(f) == 0 {
 		return
@@ -504,6 +610,30 @@ func cmdRilievi(args []string) error {
 			return printJSON(f)
 		}
 		fmt.Println(rigaRilievo(f))
+		return nil
+	case "verify":
+		if len(resto) < 2 {
+			return i18n.Errorf("usage: morrigan %s", usoRilievi)
+		}
+		return verificaRilievo(id, resto[1])
+	case "attach":
+		if len(resto) < 3 {
+			return i18n.Errorf("usage: morrigan %s", usoRilievi)
+		}
+		var nota string
+		for i := 3; i+1 < len(resto); i++ {
+			if resto[i] == "--note" {
+				nota = resto[i+1]
+			}
+		}
+		ev, err := engage.AttachEvidence(id, resto[1], resto[2], nota)
+		if err != nil {
+			return err
+		}
+		if jsonOut {
+			return printJSON(ev)
+		}
+		fmt.Println(ev.File + "  sha256 " + ev.SHA256)
 		return nil
 	case "import":
 		if len(resto) < 2 {
@@ -676,5 +806,43 @@ func reportIncarico(args []string) error {
 		return printJSON(map[string]string{"file": p, "format": formato})
 	}
 	fmt.Println(p)
+	return nil
+}
+
+// verificaRilievo: lo scan che verifica il rilievo, dentro l'incarico attivo
+func verificaRilievo(id, fid string) error {
+	if engage.Active() != id {
+		return i18n.Errorf("the engagement %s is not active: verification scans run inside the active engagement", id)
+	}
+	f, err := engage.FindFinding(id, fid)
+	if err != nil {
+		return err
+	}
+	o, err := engage.RetestOptions(f)
+	if err != nil {
+		return err
+	}
+	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+	defer stop()
+	o.Dir = paths.ConfigDir()
+	if !jsonOut {
+		fmt.Fprintln(os.Stderr, i18n.Sprintf("Verifying %s: %s %s %s", fid, audit.KindName(o.Kind), o.Target, o.Ports))
+	}
+	s, err := audit.Run(ctx, o)
+	if err != nil {
+		return err
+	}
+	g, err := engage.FindFinding(id, fid)
+	if err != nil {
+		return err
+	}
+	if jsonOut {
+		return printJSON(map[string]any{"scan": s.ID, "finding": g})
+	}
+	esito := i18n.Msg("still present")
+	if g.Absent {
+		esito = i18n.Msg("no longer found")
+	}
+	fmt.Println(i18n.Sprintf("%s: %s (scan %s) · %s", fid, esito, s.ID, i18n.T("ui.eng_st_"+g.Status)))
 	return nil
 }

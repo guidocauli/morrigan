@@ -181,12 +181,16 @@ type Scan struct {
 	Started    time.Time `json:"started"`
 	Finished   time.Time `json:"finished"`
 	Command    string    `json:"command,omitempty"`
-	Error      string    `json:"error,omitempty"`
-	Devices    []Device  `json:"devices,omitempty"`
-	Hosts      []Host    `json:"hosts,omitempty"`
-	Findings   []Finding `json:"findings,omitempty"`
-	Sockets    []Socket  `json:"sockets,omitempty"`
-	Suid       []string  `json:"suid,omitempty"`
+	// ritmo di nmap imposto dalle regole dell'incarico: pacchetti al secondo
+	// (0: senza limite) e modello di tempi (-T2…-T4; vuoto: -T4)
+	MaxRate  int       `json:"max_rate,omitempty"`
+	Timing   string    `json:"timing,omitempty"`
+	Error    string    `json:"error,omitempty"`
+	Devices  []Device  `json:"devices,omitempty"`
+	Hosts    []Host    `json:"hosts,omitempty"`
+	Findings []Finding `json:"findings,omitempty"`
+	Sockets  []Socket  `json:"sockets,omitempty"`
+	Suid     []string  `json:"suid,omitempty"`
 	// Packages: audit locale, i pacchetti dei programmi in ascolto con i CVE
 	Packages []Package `json:"packages,omitempty"`
 	// External e Access: gli scan OSINT (superficie esterna, accessi)

@@ -2,6 +2,22 @@
 
 ## In sviluppo
 
+### Verifiche autorizzate (Red)
+- Regole di ingaggio applicate a ogni scan dell'incarico attivo: giorni e
+  ore, profili ammessi, privilegi, moduli attivi della superficie esterna,
+  ritmo di nmap e arp-scan (--max-rate, -T2/-T3/-T4). Scan fuori regola
+  fermati e registrati.
+- Incarico sospeso (Sospendi/Riprendi, `engagement pause|resume`): ferma lo
+  scan in corso e ogni scan successivo.
+- Verifica di un rilievo (`finding verify`, «Verifica ora»): lo scan che
+  l'ha trovato, stretto sulla sua porta; esito nel ciclo di vita.
+- Copertura per porta: una verifica mirata non segna assenti i rilievi delle
+  porte che non ha guardato.
+- Allegati ai rilievi con impronta SHA-256 (`finding attach`, «Allega
+  file…»), controllo dell'impronta, nel registro e nel report.
+- Scheda Risorse: rilievi per host; ricerca nei rilievi.
+- Report: regole applicate, profilo di ogni scan, allegati con impronta.
+
 ### Interfaccia: navigazione, collegamenti, scelta dei file
 - Percorso in testa (Gruppo › Sezione › Scheda › Dettaglio) cliccabile, con
   indietro e avanti (Alt+←, Alt+→) e cronologia di sezioni, schede e dettagli.
