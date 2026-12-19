@@ -102,6 +102,11 @@ func schedaBasi() fyne.CanvasObject {
 
 // le deviazioni dell'ultimo scan riuscito della serie
 func mostraDeviazioni(b blue.Baseline) {
+	nav.Apri(T("blue_deviazioni")+" · "+audit.KindName(b.Kind)+" · "+b.Target, corpoDeviazioni(b))
+}
+
+// corpoDeviazioni: la vista delle deviazioni, con i collegamenti agli scan
+func corpoDeviazioni(b blue.Baseline) fyne.CanvasObject {
 	id := ""
 	for _, s := range st.Storico {
 		if s.Kind == b.Kind && s.Target == b.Target && s.Profile == b.Profile && s.Ports == b.Ports && s.Error == "" {
@@ -110,6 +115,8 @@ func mostraDeviazioni(b blue.Baseline) {
 		}
 	}
 	c := container.NewVBox()
+	var azioni []fyne.CanvasObject
+	azioni = append(azioni, pulsanteLieve(T("blue_apri_base"), func() { st.apri(b.Scan) }))
 	if id == "" || id == b.Scan {
 		c.Add(paragrafo(T("blue_nessuno_scan_dopo"), "placeholder"))
 	} else if _, l, err := blue.DriftOf(id); err != nil {
@@ -121,6 +128,21 @@ func mostraDeviazioni(b blue.Baseline) {
 				s = x
 			}
 		}
+		ultimo := id
+		azioni = append(azioni, pulsanteLieve(T("nav_apri_scan"), func() { st.apri(ultimo) }),
+			pulsanteLieve(T("blue_approva_ultimo"), func() {
+				dialog.ShowConfirm(T("blue_approva"), T("blue_approva_ultimo_conferma", quando(s.Started)), func(ok bool) {
+					if !ok {
+						return
+					}
+					if _, err := blue.SetBaseline(ultimo, ""); err != nil {
+						st.mostraErrore(err)
+						return
+					}
+					st.avvisa(tStorico)
+					nav.Chiudi()
+				}, st.win)
+			}))
 		c.Add(paragrafo(T("blue_confronto", quando(s.Started), quando(b.ScanTime)), "placeholder"))
 		if len(l) == 0 {
 			c.Add(paragrafo(T("blue_nessuna_deviazione"), "success"))
@@ -134,9 +156,7 @@ func mostraDeviazioni(b blue.Baseline) {
 			c.Add(paragrafo(T("blue_deviazioni_cosa"), "placeholder"))
 		}
 	}
-	d := dialog.NewCustom(T("blue_deviazioni")+" · "+audit.KindName(b.Kind)+" · "+b.Target, T("mr_chiudi"), container.NewVScroll(c), st.win)
-	d.Resize(fyne.NewSize(760, 520))
-	d.Show()
+	return vistaDettaglio(azioni, container.NewVScroll(c))
 }
 
 // --- indicatori ----------------------------------------------------------------------------
@@ -166,12 +186,7 @@ func schedaIOC() fyne.CanvasObject {
 	})
 	valore.OnSubmitted = func(string) { aggiungi.OnTapped() }
 	importa := pulsanteLieve(T("mr_importa"), func() {
-		dialog.ShowFileOpen(func(r fyne.URIReadCloser, err error) {
-			if err != nil || r == nil {
-				return
-			}
-			p := r.URI().Path()
-			r.Close()
+		scegliFile(T("mr_importa"), "", []filtroFile{{T("mr_filtro_testo"), []string{".txt", ".csv", ".list"}}}, func(p string) {
 			n, err := blue.ImportOwn(p)
 			if err != nil {
 				impostaParagrafo(esito, err.Error(), "error")
@@ -179,7 +194,7 @@ func schedaIOC() fyne.CanvasObject {
 				impostaParagrafo(esito, T("blue_importati", n), "success")
 			}
 			aggiorna()
-		}, st.win)
+		})
 	})
 	prova := widget.NewEntry()
 	prova.SetPlaceHolder(T("blue_prova_ioc"))

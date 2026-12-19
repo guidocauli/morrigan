@@ -2,6 +2,20 @@
 
 ## In sviluppo
 
+### Interfaccia: navigazione, collegamenti, scelta dei file
+- Percorso in testa (Gruppo › Sezione › Scheda › Dettaglio) cliccabile, con
+  indietro e avanti (Alt+←, Alt+→) e cronologia di sezioni, schede e dettagli.
+- Dettagli dentro la pagina al posto dei dialoghi: rilievo, deviazioni, riga
+  di log, indirizzo degli accessi e della Mappa IP; Esc li chiude.
+- «Vai a…» (Ctrl+K): sezioni, schede, incarichi, rilievi, scan, linee di base.
+- Collegamenti fra le sezioni: rilievo → scan, port scan dell'host, Mappa IP,
+  indicatori, NVD; registro → scan e rilievi; CVE → host e rilievo
+  dell'incarico; storico → linea di base, incarico attivo, deviazioni; menu ⋯
+  su host e dispositivi; righe di log → indirizzi.
+- File e cartelle con i dialoghi del sistema (portale XDG, zenity, nativi su
+  Windows e macOS); campo percorso comune con «Sfoglia…» per log, file degli
+  utenti, database GeoIP, cartella dei journal; «Salva come…» per i report.
+
 ### Difesa
 - Linee di base: uno scan approvato come stato atteso; deviazioni (dispositivi,
   host, porte, servizi cambiati, socket in ascolto, file SUID, nomi e porte

@@ -14,8 +14,10 @@ Core:WM, ora è un programma indipendente.
     morrigan-gui [--lang it|en] [--scan BERSAGLIO | --arp | --local]
     morrigan gui                (la stessa, dalla riga di comando)
 
-Le sezioni sono in quattro gruppi:
+Le sezioni sono in sei gruppi:
 
+- Lavoro: Incarichi (perimetro, rilievi, registro, report) e Difesa (linee
+  di base, indicatori di compromissione, avvisi).
 - Rete locale: Rete (dispositivi della LAN, nuovi e spariti, produttori),
   Porte (port scan con profili; host, servizi, cambiamenti, statistiche), CVE.
 - Questa macchina: audit locale (rilievi, socket, pacchetti con i CVE, SUID,
@@ -24,6 +26,24 @@ Le sezioni sono in quattro gruppi:
   tentativi dai log) e Mappa IP.
 - Archivio: Storico (elenco, ricerca, andamento) e Programmati (scan ripetuti,
   recipe, timer del sistema).
+- Sistema: Dipendenze.
+
+**Navigazione.** In testa al contenuto il percorso Gruppo › Sezione › Scheda ›
+Dettaglio, ogni pezzo cliccabile, con indietro e avanti (Alt+← e Alt+→). I
+dettagli (un rilievo, una riga di log, un indirizzo, le deviazioni) si aprono
+dentro la pagina; Esc li chiude. Ctrl+K apre «Vai a…»: sezioni, schede,
+incarichi, rilievi, scan recenti e linee di base, con la ricerca per parole.
+Le sezioni sono collegate: da un rilievo allo scan che l'ha trovato, al port
+scan dell'host, alla Mappa IP, agli indicatori e alla scheda NVD del CVE; dal
+registro dell'incarico ai suoi scan e rilievi; dallo storico alla linea di
+base e all'incarico attivo; da host e dispositivi al menu ⋯ con le stesse
+azioni.
+
+**File e cartelle** si scelgono con il dialogo del sistema: il portale XDG
+sotto Core:WM e negli altri desktop Linux (il selettore del desktop, con i
+suoi segnalibri), zenity se non c'è il portale, i dialoghi nativi su Windows e
+macOS; quello di Fyne solo come ultima scelta (`MORRIGAN_DIALOGHI=fyne` o
+`zenity` per forzarli). Ogni percorso si scrive anche a mano, con «Sfoglia…».
 
 Ogni pagina ha in alto le tessere di sintesi e i risultati in schede, con
 classifiche e grafici. Tema Next, font CoreHack Mono. Procedure guidate per

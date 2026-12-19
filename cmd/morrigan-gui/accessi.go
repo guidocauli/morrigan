@@ -19,7 +19,6 @@ import (
 	"fyne.io/fyne/v2"
 	"fyne.io/fyne/v2/canvas"
 	"fyne.io/fyne/v2/container"
-	"fyne.io/fyne/v2/dialog"
 	"fyne.io/fyne/v2/layout"
 	"fyne.io/fyne/v2/widget"
 
@@ -318,12 +317,10 @@ func dettaglioIP(ev audit.AccessEvent) {
 		riga([]float32{110, 0}, cellaPiccola("IP", widget.LowImportance), cella(ev.IP, widget.MediumImportance)),
 		riga([]float32{110, 0}, cellaPiccola(T("mr_luogo"), widget.LowImportance), cella(luogoEvento(ev), widget.MediumImportance)),
 		stato)
-	d := dialog.NewCustom(ev.IP, T("mr_chiudi"), corpo, st.win)
-	d.Resize(fyne.NewSize(520, 260))
 	ctx, annulla := context.WithTimeout(context.Background(), 20*time.Second)
-	d.SetOnClosed(annulla)
-	d.Show()
+	nav.Apri(ev.IP, vistaDettaglio(collegamentiRisorsa(ev.IP), container.NewVScroll(corpo)))
 	go func() {
+		defer annulla()
 		ni, err := osint.DettaglioIP(ctx, ev.IP)
 		nelThread(func() {
 			if err != nil {

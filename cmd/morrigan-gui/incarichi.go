@@ -9,6 +9,7 @@ package main
 
 import (
 	"fmt"
+	"net"
 	"net/url"
 	"os"
 	"path/filepath"
@@ -21,6 +22,8 @@ import (
 	"fyne.io/fyne/v2/layout"
 	"fyne.io/fyne/v2/widget"
 
+	"github.com/guidocauli/morrigan/internal/audit"
+	"github.com/guidocauli/morrigan/internal/blue"
 	"github.com/guidocauli/morrigan/internal/engage"
 	"github.com/guidocauli/morrigan/internal/paths"
 )
@@ -124,7 +127,8 @@ func paginaIncarichi() fyne.CanvasObject {
 			if r.Status == engage.StVerified {
 				impSt = widget.SuccessImportance
 			}
-			apri := pulsanteLieve(T("eng_apri"), func() { dettaglioRilievo(mostrato.ID, r) })
+			idInc := mostrato.ID
+			apri := pulsanteLieve(T("eng_apri"), func() { nav.Apri(r.ID+" · "+r.Title, vistaRilievo(idInc, r)) })
 			elencoRil.Add(riga(larg, cella(r.ID, widget.LowImportance), cella(T("eng_g_"+r.Severity), impCVE(r.Severity)),
 				cella(stato, impSt), cella(r.Asset, widget.MediumImportance), cella(r.Title, widget.MediumImportance), apri))
 		}
@@ -148,11 +152,22 @@ func paginaIncarichi() fyne.CanvasObject {
 			case engage.ActNote:
 				imp = widget.WarningImportance
 			}
-			elencoReg.Add(riga([]float32{130, 150, 110, 0},
+			// lo scan o il rilievo della riga si aprono
+			var apri fyne.CanvasObject = layout.NewSpacer()
+			idInc := mostrato.ID
+			switch {
+			case a.Finding != "":
+				fid := a.Finding
+				apri = pulsanteLieve(T("eng_apri"), func() { apriRilievo(idInc, fid) })
+			case a.Scan != "":
+				sid := a.Scan
+				apri = pulsanteLieve(T("eng_apri"), func() { st.apri(sid) })
+			}
+			elencoReg.Add(riga([]float32{130, 150, 110, 0, 60},
 				cellaPiccola(a.Time.Local().Format("2006-01-02 15:04:05"), widget.LowImportance),
 				cellaPiccola(a.Operator, widget.LowImportance),
 				cellaPiccola(T("eng_az_"+a.Action), imp),
-				cellaPiccola(testoAzione(a), widget.MediumImportance)))
+				cellaPiccola(testoAzione(a), widget.MediumImportance), apri))
 		}
 		if len(registro) == 0 {
 			elencoReg.Add(vuoto("—"))
@@ -295,7 +310,7 @@ func paginaIncarichi() fyne.CanvasObject {
 			chiudi.SetText(T("eng_riapri"))
 			chiudi.OnTapped = func() { st.esitoIncarico(engage.Reopen(e.ID)) }
 		}
-		aggiungiRil.OnTapped = func() { formRilievo(e.ID) }
+		aggiungiRil.OnTapped = func() { formRilievo(e.ID, "") }
 		verifica.OnTapped = func() {
 			n, rotta, err := engage.Verify(e.ID)
 			if err != nil {
@@ -549,11 +564,12 @@ func selezioneGravita(v string) (*widget.Select, func() string) {
 	return s, func() string { return engage.Severities[max(0, s.SelectedIndex())] }
 }
 
-func formRilievo(id string) {
+func formRilievo(id, asset string) {
 	titolo := widget.NewEntry()
 	gravita, valGravita := selezioneGravita(engage.SevMedium)
 	risorsa := widget.NewEntry()
 	risorsa.SetPlaceHolder("10.0.0.5:443/tcp · www.esempio.it")
+	risorsa.SetText(asset)
 	descr := widget.NewMultiLineEntry()
 	descr.SetMinRowsVisible(3)
 	descr.Wrapping = fyne.TextWrapWord
@@ -588,7 +604,110 @@ func formRilievo(id string) {
 	d.Show()
 }
 
-func dettaglioRilievo(id string, f *engage.Finding) {
+// apriRilievo: il dettaglio di un rilievo nella pagina degli incarichi.
+func apriRilievo(id, fid string) {
+	fs, err := engage.Findings(id)
+	if err != nil {
+		st.mostraErrore(err)
+		return
+	}
+	for _, f := range fs {
+		if f.ID == fid {
+			mostraIncarico(id)
+			nav.ApriIn("engagement", f.ID+" · "+f.Title, vistaRilievo(id, f))
+			return
+		}
+	}
+}
+
+// mostraIncarico: la pagina degli incarichi su un incarico.
+func mostraIncarico(id string) {
+	if st.IncaricoScelto != id {
+		st.IncaricoScelto = id
+		st.avvisa(tIncarichi)
+	}
+	nav.VaiRadice("engagement")
+}
+
+// host: l'indirizzo o il nome di una risorsa (10.0.0.5:443/tcp → 10.0.0.5)
+func hostDiRisorsa(a string) string {
+	a = strings.TrimSpace(a)
+	if i := strings.IndexByte(a, '/'); i >= 0 && strings.Count(a, ":") == 1 {
+		a = a[:i]
+	}
+	if h, _, err := net.SplitHostPort(a); err == nil {
+		return h
+	}
+	if net.ParseIP(a) != nil {
+		return a
+	}
+	if strings.Contains(a, ".") && !strings.ContainsAny(a, " /|") {
+		return a
+	}
+	return ""
+}
+
+// collegamenti: dove portano un host, uno scan, un CVE
+func collegamentiRisorsa(host string) []fyne.CanvasObject {
+	if host == "" {
+		return nil
+	}
+	var o []fyne.CanvasObject
+	o = append(o, pulsanteLieve(T("nav_port_scan_host"), func() {
+		st.BersaglioPorte = host
+		st.avvisa(tPorte)
+		nav.VaiRadice(audit.KindPorts)
+	}))
+	if ip := net.ParseIP(host); ip != nil && !ip.IsPrivate() && !ip.IsLoopback() {
+		o = append(o, pulsanteLieve(T("nav_mappa_ip"), func() { mostraIndirizziSullaMappa([]string{host}) }))
+	}
+	o = append(o, pulsanteLieve(T("nav_indicatori"), func() {
+		if h, ok := blue.Check(host); ok {
+			dialog.ShowInformation(T("blue_tab_ioc"), T("blue_trovato", h.Valore, h.Indicatore, h.Fonte), st.win)
+		} else {
+			dialog.ShowInformation(T("blue_tab_ioc"), T("blue_non_trovato", host), st.win)
+		}
+	}))
+	return o
+}
+
+// menuRisorsa: le azioni su un host (mappa, indicatori, rilievo
+// nell'incarico attivo) in un menu.
+func menuRisorsa(host string, da fyne.CanvasObject) {
+	var voci []*fyne.MenuItem
+	if ip := net.ParseIP(host); ip != nil && !ip.IsPrivate() && !ip.IsLoopback() {
+		voci = append(voci, fyne.NewMenuItem(T("nav_mappa_ip"), func() { mostraIndirizziSullaMappa([]string{host}) }))
+	}
+	voci = append(voci, fyne.NewMenuItem(T("nav_indicatori"), func() {
+		if h, ok := blue.Check(host); ok {
+			dialog.ShowInformation(T("blue_tab_ioc"), T("blue_trovato", h.Valore, h.Indicatore, h.Fonte), st.win)
+		} else {
+			dialog.ShowInformation(T("blue_tab_ioc"), T("blue_non_trovato", host), st.win)
+		}
+	}))
+	if id := st.IncaricoAttivo; id != "" {
+		voci = append(voci, fyne.NewMenuItem(T("nav_rilievo_su_host"), func() { formRilievo(id, host) }))
+	}
+	m := widget.NewPopUpMenu(fyne.NewMenu("", voci...), st.win.Canvas())
+	pos := fyne.CurrentApp().Driver().AbsolutePositionForObject(da)
+	m.ShowAtPosition(pos.AddXY(0, da.Size().Height))
+}
+
+// collegamentiSenzaMappa: come collegamentiRisorsa, già sulla mappa
+func collegamentiSenzaMappa(host string) []fyne.CanvasObject {
+	var o []fyne.CanvasObject
+	for _, x := range collegamentiRisorsa(host) {
+		if b, ok := x.(*widget.Button); ok && b.Text == T("nav_mappa_ip") {
+			continue
+		}
+		o = append(o, x)
+	}
+	return o
+}
+
+// vistaRilievo: il dettaglio di un rilievo, con stato, responsabile,
+// scadenza, nota e prova da aggiungere, storia e collegamenti.
+func vistaRilievo(id string, f *engage.Finding) fyne.CanvasObject {
 	nomiStati := make([]string, len(engage.Statuses))
 	for i, s := range engage.Statuses {
 		nomiStati[i] = T("eng_st_" + s)
@@ -620,6 +739,12 @@ func dettaglioRilievo(id string, f *engage.Finding) {
 	prova.Wrapping = fyne.TextWrapWord
 	errore := paragrafo("", "error")
 
+	titolo := widget.NewRichText(&widget.TextSegment{Text: f.Title, Style: widget.RichTextStyleSubHeading})
+	titolo.Wrapping = fyne.TextWrapWord
+	grav := testo(T("eng_g_"+f.Severity), coloreCVE(f.Severity), 12)
+	grav.TextStyle.Bold = true
+	sotto := container.NewHBox(grav, testo("· "+T("eng_st_"+f.Status)+" · "+fonteRilievo(f.Source)+" · "+f.ID, cTestoDim, 12))
+
 	info := container.NewVBox()
 	riga := func(k, v string) {
 		if v != "" {
@@ -627,7 +752,6 @@ func dettaglioRilievo(id string, f *engage.Finding) {
 		}
 	}
 	riga("eng_f_risorsa", f.Asset)
-	riga("eng_f_fonte", fonteRilievo(f.Source))
 	if !f.FirstSeen.IsZero() {
 		v := dataBreve(f.FirstSeen) + " → " + dataBreve(f.LastSeen)
 		if f.Absent {
@@ -636,14 +760,20 @@ func dettaglioRilievo(id string, f *engage.Finding) {
 		riga("eng_f_visto", v)
 	}
 	riga("eng_f_descrizione", f.Description)
+	// le prove: gli scan si aprono
 	if len(f.Evidence) > 0 {
-		var b strings.Builder
+		prove := container.NewVBox()
 		for i := len(f.Evidence) - 1; i >= 0; i-- {
 			e := f.Evidence[i]
-			b.WriteString(strings.TrimSpace(dataBreve(e.Time.Local()) + "  " + e.Scan + "  " + e.Text))
-			b.WriteByte('\n')
+			t := strings.TrimSpace(dataBreve(e.Time.Local()) + "  " + e.Text)
+			if e.Scan != "" {
+				scan := e.Scan
+				prove.Add(container.NewBorder(nil, nil, nil, pulsanteLieve(T("nav_apri_scan"), func() { st.apri(scan) }), cellaPiccola(t, widget.MediumImportance)))
+			} else {
+				prove.Add(cellaPiccola(t, widget.MediumImportance))
+			}
 		}
-		riga("eng_f_prove", strings.TrimSpace(b.String()))
+		info.Add(campo(T("eng_f_prove"), prove))
 	}
 	if len(f.History) > 0 {
 		var b strings.Builder
@@ -661,13 +791,16 @@ func dettaglioRilievo(id string, f *engage.Finding) {
 		}
 		riga("eng_f_storia", strings.TrimSpace(b.String()))
 	}
-	corpo := container.NewVBox(
-		container.NewGridWithColumns(2, campo(T("eng_f_stato"), stato), campo(T("eng_f_gravita"), gravita)),
-		container.NewGridWithColumns(2, campo(T("eng_f_responsabile"), resp), campo(T("eng_f_scadenza"), scad)),
-		campo(T("eng_f_raccomandazione"), racc), campo(T("eng_f_nota"), nota), campo(T("eng_f_prova"), prova), errore,
-		widget.NewSeparator(), info)
-	var d dialog.Dialog
-	salva := pulsante(T("mr_salva"), func() {
+	// collegamenti: host, CVE
+	var link []fyne.CanvasObject
+	link = append(link, collegamentiRisorsa(hostDiRisorsa(f.Asset))...)
+	if f.CVE != "" {
+		cve := f.CVE
+		link = append(link, pulsanteLieve(T("nav_scheda_nvd"), func() { st.apriURL("https://nvd.nist.gov/vuln/detail/" + cve) }))
+	}
+	esito := paragrafo("", "success")
+	var salva *widget.Button
+	salva = pulsante(T("mr_salva"), func() {
 		s := engage.Statuses[max(0, stato.SelectedIndex())]
 		g := valGravita()
 		o, r := resp.Text, racc.Text
@@ -678,18 +811,23 @@ func dettaglioRilievo(id string, f *engage.Finding) {
 		}
 		c := engage.Cambi{Status: &s, Severity: &g, Owner: &o, Recommendation: &r, Due: &due,
 			Note: nota.Text, Evidence: prova.Text}
-		if _, err := engage.UpdateFinding(id, f.ID, c); err != nil {
+		nf, err := engage.UpdateFinding(id, f.ID, c)
+		if err != nil {
 			impostaParagrafo(errore, err.Error(), "error")
 			return
 		}
-		d.Hide()
 		st.caricaIncarichi()
+		// la vista rifatta sul rilievo aggiornato (stessa voce di percorso)
+		nav.Sostituisci(nf.ID+" · "+nf.Title, vistaRilievo(id, nf))
 	})
-	d = dialog.NewCustomWithoutButtons(f.ID+" · "+f.Title, container.NewBorder(nil,
-		container.NewHBox(layout.NewSpacer(), pulsanteLieve(T("mr_chiudi"), func() { d.Hide() }), salva), nil, nil,
-		container.NewVScroll(corpo)), st.win)
-	d.Resize(fyne.NewSize(720, 640))
-	d.Show()
+	_ = esito
+	corpo := container.NewVBox(titolo, sotto,
+		container.NewHBox(link...), widget.NewSeparator(),
+		container.NewGridWithColumns(2, campo(T("eng_f_stato"), stato), campo(T("eng_f_gravita"), gravita)),
+		container.NewGridWithColumns(2, campo(T("eng_f_responsabile"), resp), campo(T("eng_f_scadenza"), scad)),
+		campo(T("eng_f_raccomandazione"), racc), campo(T("eng_f_nota"), nota), campo(T("eng_f_prova"), prova), errore,
+		widget.NewSeparator(), info)
+	return vistaDettaglio([]fyne.CanvasObject{salva}, container.NewVScroll(corpo))
 }
 
 func fonteRilievo(s string) string {
@@ -733,7 +871,8 @@ func formReport(e *engage.Engagement) {
 		campo(T("eng_rep_formato"), formato), taglio,
 		container.NewGridWithColumns(2, soloAperti, gravita), registro, esito)
 	var d dialog.Dialog
-	genera := pulsante(T("eng_rep_genera"), func() {
+	// prepara il report con le scelte del dialogo
+	prepara := func() (*engage.Report, string, bool) {
 		o := engage.ReportOptions{Version: version, NoLog: !registro.Checked}
 		if taglio.Selected == tagli[1] {
 			o.Cut = engage.CutSummary
@@ -748,9 +887,12 @@ func formReport(e *engage.Engagement) {
 		r, err := engage.BuildReport(e.ID, o)
 		if err != nil {
 			impostaParagrafo(esito, err.Error(), "error")
-			return
+			return nil, "", false
 		}
-		p, err := engage.WriteReport(r, f, "")
+		return r, f, true
+	}
+	scrivi := func(r *engage.Report, f, dove string) {
+		p, err := engage.WriteReport(r, f, dove)
 		if err != nil {
 			impostaParagrafo(esito, err.Error(), "error")
 			return
@@ -758,6 +900,20 @@ func formReport(e *engage.Engagement) {
 		d.Hide()
 		st.caricaIncarichi()
 		st.apriURL((&url.URL{Scheme: "file", Path: filepath.ToSlash(p)}).String())
+	}
+	genera := pulsante(T("eng_rep_genera"), func() {
+		if r, f, ok := prepara(); ok {
+			scrivi(r, f, "")
+		}
+	})
+	salvaCome := pulsanteLieve(T("eng_rep_salva_come"), func() {
+		r, f, ok := prepara()
+		if !ok {
+			return
+		}
+		salvaFile(T("eng_rep_salva_come"), r.FileName(f), []filtroFile{{T("eng_rep_fmt_" + f), []string{"." + f}}}, func(p string) {
+			scrivi(r, f, p)
+		})
 	})
 	cartella := pulsanteLieve(T("eng_rep_cartella"), func() {
 		p := filepath.Join(paths.ReportDir(), e.ID)
@@ -765,7 +921,7 @@ func formReport(e *engage.Engagement) {
 		st.apriURL((&url.URL{Scheme: "file", Path: filepath.ToSlash(p)}).String())
 	})
 	d = dialog.NewCustomWithoutButtons(T("eng_report")+" · "+e.Name, container.NewBorder(nil,
-		container.NewHBox(cartella, layout.NewSpacer(), pulsanteLieve(T("mr_annulla"), func() { d.Hide() }), genera), nil, nil, corpo), st.win)
+		container.NewHBox(cartella, layout.NewSpacer(), pulsanteLieve(T("mr_annulla"), func() { d.Hide() }), salvaCome, genera), nil, nil, corpo), st.win)
 	d.Resize(fyne.NewSize(560, 420))
 	d.Show()
 }

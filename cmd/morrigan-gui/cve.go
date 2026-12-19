@@ -7,6 +7,7 @@ package main
 
 import (
 	"fmt"
+	"net"
 	"net/url"
 	"sort"
 	"strings"
@@ -16,6 +17,7 @@ import (
 	"fyne.io/fyne/v2/widget"
 
 	"github.com/guidocauli/morrigan/internal/audit"
+	"github.com/guidocauli/morrigan/internal/engage"
 )
 
 // voceCVE: un CVE con le porte (o i pacchetti) che colpisce.
@@ -119,7 +121,7 @@ func paginaCVE() fyne.CanvasObject {
 	dMeta := paragrafo("", "placeholder")
 	dSommario := paragrafo("", "foreground")
 	dStato := paragrafo("", "placeholder")
-	dColpiti := paragrafo("", "foreground")
+	dColpiti := container.NewVBox()
 	dRif := container.NewVBox()
 	dettaglio := container.NewVBox(dTitolo, dMeta, dSommario, dStato,
 		titoletto(T("mr_cve_colpiti")), dColpiti, titoletto(T("mr_cve_riferimenti")), dRif)
@@ -148,7 +150,36 @@ func paginaCVE() fyne.CanvasObject {
 		} else {
 			impostaParagrafo(dStato, T("mr_cve_aperto_lungo", c.Distro), "warning")
 		}
-		impostaParagrafo(dColpiti, strings.Join(c.colpiti, "\n"), "foreground")
+		// le porte colpite: verso l'host; il rilievo nell'incarico, se c'è
+		dColpiti.Objects = nil
+		for i, x := range c.colpiti {
+			if i >= 40 {
+				dColpiti.Add(paragrafo(T("mr_altri", len(c.colpiti)-40), "placeholder"))
+				break
+			}
+			var azioni []fyne.CanvasObject
+			if h := strings.Fields(x); len(h) > 0 && net.ParseIP(h[0]) != nil {
+				host := h[0]
+				azioni = append(azioni, pulsanteLieve(T("nav_port_scan_host"), func() {
+					st.BersaglioPorte = host
+					st.avvisa(tPorte)
+					nav.VaiRadice(audit.KindPorts)
+				}))
+			}
+			dColpiti.Add(container.NewBorder(nil, nil, nil, container.NewHBox(azioni...), cellaPiccola(x, widget.MediumImportance)))
+		}
+		if id := st.IncaricoAttivo; id != "" {
+			if fs, err := engage.Findings(id); err == nil {
+				for _, f := range fs {
+					if f.CVE == c.ID {
+						fid := f.ID
+						dColpiti.Add(container.NewBorder(nil, nil, nil, pulsanteLieve(T("eng_apri"), func() { apriRilievo(id, fid) }),
+							cellaPiccola(T("nav_rilievo_incarico", f.ID, T("eng_st_"+f.Status)), widget.HighImportance)))
+					}
+				}
+			}
+		}
+		dColpiti.Refresh()
 		dRif.Objects = nil
 		visti := map[string]bool{}
 		for _, r := range append([]string{"https://nvd.nist.gov/vuln/detail/" + c.ID}, c.Refs...) {

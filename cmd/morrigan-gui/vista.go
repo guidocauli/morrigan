@@ -124,5 +124,8 @@ func scorri(o fyne.CanvasObject) fyne.CanvasObject {
 func schede(voci ...*container.TabItem) *container.AppTabs {
 	t := container.NewAppTabs(voci...)
 	t.SetTabLocation(container.TabLocationTop)
+	if nav != nil {
+		nav.registraSchede(t)
+	}
 	return t
 }

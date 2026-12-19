@@ -385,7 +385,9 @@ func schedaHost(h audit.Host, nuovo bool, aperte map[string]bool) fyne.CanvasObj
 	if h.OS != "" {
 		det = append(det, h.OS)
 	}
-	box := container.NewVBox(container.NewHBox(tit, altri, segno))
+	var altro *widget.Button
+	altro = pulsanteLieve("⋯", func() { menuRisorsa(h.Address, altro) })
+	box := container.NewVBox(container.NewBorder(nil, nil, container.NewHBox(tit, altri, segno), altro))
 	if len(det) > 0 {
 		box.Add(testo(strings.Join(det, " · "), cTestoDim, 11))
 	}

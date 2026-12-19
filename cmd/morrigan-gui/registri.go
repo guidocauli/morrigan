@@ -23,11 +23,10 @@ import (
 	"fyne.io/fyne/v2"
 	"fyne.io/fyne/v2/container"
 	"fyne.io/fyne/v2/dialog"
-	"fyne.io/fyne/v2/layout"
-	"fyne.io/fyne/v2/storage"
 	"fyne.io/fyne/v2/widget"
 
 	"github.com/guidocauli/morrigan/internal/logs"
+	"github.com/guidocauli/morrigan/internal/osint"
 )
 
 var (
@@ -418,22 +417,22 @@ func paginaLog() fyne.CanvasObject {
 		if len(vista) == 0 {
 			return
 		}
-		d := dialog.NewFileSave(func(w fyne.URIWriteCloser, err error) {
-			if err != nil || w == nil {
+		copia := append([]logs.Voce(nil), vista...)
+		salvaFile(T("mr_log_esporta"), "morrigan-log.txt", []filtroFile{{T("mr_filtro_testo"), []string{".txt", ".log"}}}, func(p string) {
+			w, err := os.Create(p)
+			if err != nil {
+				st.mostraErrore(err)
 				return
 			}
 			defer w.Close()
-			for _, e := range vista {
+			for _, e := range copia {
 				ora := ""
 				if !e.Time.IsZero() {
 					ora = e.Time.Local().Format(time.RFC3339)
 				}
 				fmt.Fprintf(w, "%s %s %s[%s] %s: %s\n", ora, e.Host, e.Program, nomePriorita(e.Priority), e.Unit, e.Message)
 			}
-		}, st.win)
-		d.SetFileName("morrigan-log.txt")
-		d.SetFilter(storage.NewExtensionFileFilter([]string{".txt", ".log"}))
-		d.Show()
+		})
 	})
 	lista.OnSelected = func(i widget.ListItemID) {
 		if i < len(vista) {
@@ -473,8 +472,8 @@ func paginaLog() fyne.CanvasObject {
 	}
 
 	// righe dei controlli per origine
-	rigaJournal := container.NewBorder(nil, nil, container.NewHBox(bottServizi, soloAvvio), nil, cartella)
-	rigaFile := container.NewGridWithColumns(2, sceltaFile, altroFile)
+	rigaJournal := container.NewBorder(nil, nil, container.NewHBox(bottServizi, soloAvvio), nil, campoPercorso(cartella, modoCartella, T("mr_log_cartella_ph"), nil))
+	rigaFile := container.NewGridWithColumns(2, sceltaFile, campoPercorso(altroFile, modoFile, T("mr_log_scegli_file"), nil))
 	rigaSistema := container.NewBorder(nil, nil, widget.NewLabel(T("mr_log_registri")), nil, registri)
 	aggiornaOrigine := func() {
 		rigaJournal.Hide()
@@ -594,18 +593,29 @@ func dettaglioLog(e logs.Voce, filtra func(servizio, programma string)) {
 		}
 		c.Add(widget.NewAccordion(widget.NewAccordionItem(T("mr_log_campi", len(k)), campi)))
 	}
-	var d dialog.Dialog
-	azioni := container.NewHBox(layout.NewSpacer())
+	var azioni []fyne.CanvasObject
 	if e.Unit != "" && !strings.Contains(e.Unit, string(os.PathSeparator)) {
-		azioni.Add(pulsanteLieve(T("mr_log_solo_servizio"), func() { d.Hide(); filtra(e.Unit, "") }))
+		azioni = append(azioni, pulsanteLieve(T("mr_log_solo_servizio"), func() { nav.Chiudi(); filtra(e.Unit, "") }))
 	}
 	if e.Program != "" {
-		azioni.Add(pulsanteLieve(T("mr_log_solo_programma"), func() { d.Hide(); filtra("", e.Program) }))
+		azioni = append(azioni, pulsanteLieve(T("mr_log_solo_programma"), func() { nav.Chiudi(); filtra("", e.Program) }))
 	}
-	azioni.Add(pulsanteLieve(T("mr_copia"), func() { st.win.Clipboard().SetContent(e.Message) }))
-	d = dialog.NewCustom(T("mr_log_riga"), T("mr_chiudi"), container.NewBorder(nil, azioni, nil, nil, container.NewVScroll(c)), st.win)
-	d.Resize(fyne.NewSize(720, 480))
-	d.Show()
+	azioni = append(azioni, pulsanteLieve(T("mr_copia"), func() { st.win.Clipboard().SetContent(e.Message) }))
+	// gli indirizzi nel messaggio: verso porte, mappa, indicatori
+	if ip := osint.IndirizziDaTesto(e.Message); len(ip) > 0 {
+		c.Add(widget.NewSeparator())
+		for i, x := range ip {
+			if i >= 5 {
+				break
+			}
+			c.Add(container.NewBorder(nil, nil, cella(x, widget.MediumImportance), nil, container.NewHBox(collegamentiRisorsa(x)...)))
+		}
+	}
+	titolo := T("mr_log_riga")
+	if !e.Time.IsZero() {
+		titolo += " · " + e.Time.Local().Format("15:04:05")
+	}
+	nav.Apri(titolo, vistaDettaglio(azioni, container.NewVScroll(c)))
 }
 
 // sceltaServizi: le unità del journal da mostrare, con la ricerca.

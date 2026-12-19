@@ -15,6 +15,8 @@ import (
 	"fyne.io/fyne/v2/widget"
 
 	"github.com/guidocauli/morrigan/internal/audit"
+	"github.com/guidocauli/morrigan/internal/blue"
+	"github.com/guidocauli/morrigan/internal/engage"
 )
 
 func paginaStorico() fyne.CanvasObject {
@@ -29,7 +31,7 @@ func paginaStorico() fyne.CanvasObject {
 	cerca.SetPlaceHolder(T("mr_storico_cerca"))
 
 	var mostrati []audit.Summary
-	larghezze := []float32{140, 150, 200, 0, 250}
+	larghezze := []float32{140, 150, 200, 0, 290}
 	testa := intestazione(larghezze, "", "", T("mr_bersaglio"), strings.ToUpper(T("mr_riepilogo")), "")
 	lista := widget.NewList(
 		func() int { return len(mostrati) },
@@ -38,8 +40,9 @@ func paginaStorico() fyne.CanvasObject {
 			html := pulsanteLieve("HTML", nil)
 			js := pulsanteLieve("JSON", nil)
 			el := pulsanteLieve(T("mr_elimina"), nil)
+			altro := pulsanteLieve("⋯", nil)
 			return riga(larghezze, cella("", widget.MediumImportance), cella("", widget.HighImportance), cella("", widget.MediumImportance),
-				cellaPiccola("", widget.LowImportance), container.NewHBox(apri, html, js, el))
+				cellaPiccola("", widget.LowImportance), container.NewHBox(apri, html, js, el, altro))
 		},
 		func(i widget.ListItemID, o fyne.CanvasObject) {
 			if i >= len(mostrati) {
@@ -61,6 +64,8 @@ func paginaStorico() fyne.CanvasObject {
 			b[0].(*widget.Button).OnTapped = func() { st.apri(s.ID) }
 			b[1].(*widget.Button).OnTapped = func() { st.report(s.ID, "html") }
 			b[2].(*widget.Button).OnTapped = func() { st.report(s.ID, "json") }
+			altro := b[4].(*widget.Button)
+			altro.OnTapped = func() { menuScan(s, altro) }
 			b[3].(*widget.Button).OnTapped = func() {
 				dialog.ShowConfirm(T("mr_elimina"), T("mr_tipo_"+s.Kind)+" · "+s.Target+" · "+quando(s.Started)+"?",
 					func(ok bool) {
@@ -238,4 +243,47 @@ func coloreRiepilogo(s audit.Summary) widget.Importance {
 		return widget.WarningImportance
 	}
 	return widget.LowImportance
+}
+
+// menuScan: le altre azioni su uno scan dello storico
+func menuScan(s audit.Summary, da fyne.CanvasObject) {
+	var voci []*fyne.MenuItem
+	if s.Error == "" && s.Kind != audit.KindAccess {
+		voci = append(voci, fyne.NewMenuItem(T("blue_approva"), func() {
+			if _, err := blue.SetBaseline(s.ID, ""); err != nil {
+				st.mostraErrore(err)
+				return
+			}
+			st.avvisa(tStorico)
+			dialog.ShowInformation(T("blue_tab_basi"), T("blue_base_impostata", audit.KindName(s.Kind), s.Target), st.win)
+		}))
+	}
+	if id := st.IncaricoAttivo; id != "" && s.Error == "" {
+		voci = append(voci, fyne.NewMenuItem(T("nav_importa_incarico"), func() {
+			sc, err := audit.Load(s.ID)
+			if err != nil {
+				st.mostraErrore(err)
+				return
+			}
+			es, err := engage.ImportScan(id, sc)
+			if err != nil {
+				st.mostraErrore(err)
+				return
+			}
+			_ = engage.Record(id, engage.Action{Action: engage.ActScan, Kind: sc.Kind, Target: sc.Target, Scan: sc.ID, Detail: T("nav_importato_storico")})
+			st.caricaIncarichi()
+			dialog.ShowInformation(T("eng_incarico"), T("nav_importati", es.Nuovi, es.Ritrovati), st.win)
+		}))
+	}
+	if b, _ := blue.BaselineOfSummary(s.Kind, s.Target, s.Profile, s.Ports); b != nil {
+		voci = append(voci, fyne.NewMenuItem(T("blue_deviazioni"), func() {
+			nav.ApriIn("defense", T("blue_deviazioni")+" · "+audit.KindName(b.Kind)+" · "+b.Target, corpoDeviazioni(*b))
+		}))
+	}
+	if len(voci) == 0 {
+		return
+	}
+	m := widget.NewPopUpMenu(fyne.NewMenu("", voci...), st.win.Canvas())
+	pos := fyne.CurrentApp().Driver().AbsolutePositionForObject(da)
+	m.ShowAtPosition(pos.AddXY(0, da.Size().Height))
 }

@@ -17,7 +17,6 @@ import (
 	"fyne.io/fyne/v2"
 	"fyne.io/fyne/v2/container"
 	"fyne.io/fyne/v2/dialog"
-	"fyne.io/fyne/v2/storage"
 	"fyne.io/fyne/v2/widget"
 
 	"github.com/guidocauli/morrigan/internal/audit"
@@ -134,12 +133,7 @@ func esportaConfig() {
 	if len(st.Perimetri) == 0 && len(st.Ricette) == 0 {
 		return
 	}
-	d := dialog.NewFileSave(func(w fyne.URIWriteCloser, err error) {
-		if err != nil || w == nil {
-			return
-		}
-		p := w.URI().Path()
-		w.Close()
+	salvaFile(T("mr_esporta"), "morrigan.morrigan", []filtroFile{{"Morrigan", []string{".morrigan"}}}, func(p string) {
 		n, err := osint.Esporta(st.dir, p, nil, nil)
 		if err != nil {
 			_ = os.Remove(p)
@@ -147,19 +141,11 @@ func esportaConfig() {
 			return
 		}
 		dialog.ShowInformation(T("mr_esporta"), T("mr_esportati", n, filepath.Base(p)), st.win)
-	}, st.win)
-	d.SetFileName("morrigan.morrigan")
-	d.SetFilter(storage.NewExtensionFileFilter([]string{".morrigan"}))
-	d.Show()
+	})
 }
 
 func importaConfig() {
-	d := dialog.NewFileOpen(func(r fyne.URIReadCloser, err error) {
-		if err != nil || r == nil {
-			return
-		}
-		p := r.URI().Path()
-		r.Close()
+	scegliFile(T("mr_importa"), "", []filtroFile{{"Morrigan", []string{".morrigan"}}}, func(p string) {
 		pl, err := osint.PianoImport(st.dir, p)
 		if err != nil {
 			st.mostraErrore(err)
@@ -188,9 +174,7 @@ func importaConfig() {
 			}
 			st.caricaOSINT()
 		}, st.win)
-	}, st.win)
-	d.SetFilter(storage.NewExtensionFileFilter([]string{".morrigan"}))
-	d.Show()
+	})
 }
 
 // errore leggibile (prima riga) per le procedure

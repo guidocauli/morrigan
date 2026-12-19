@@ -12,6 +12,7 @@ import (
 	"encoding/csv"
 	"fmt"
 	"io"
+	"os"
 	"sort"
 	"strconv"
 	"strings"
@@ -19,8 +20,6 @@ import (
 
 	"fyne.io/fyne/v2"
 	"fyne.io/fyne/v2/container"
-	"fyne.io/fyne/v2/dialog"
-	"fyne.io/fyne/v2/storage"
 	"fyne.io/fyne/v2/widget"
 
 	"github.com/guidocauli/morrigan/internal/audit"
@@ -315,9 +314,11 @@ func dettaglioGeo(l []osint.GeoIP) {
 	if len(l) > 1 {
 		tit = T("mr_geo_n_indirizzi", len(l))
 	}
-	d := dialog.NewCustom(tit, T("mr_chiudi"), container.NewVScroll(c), st.win)
-	d.Resize(fyne.NewSize(560, min(140+float32(len(l))*130, 560)))
-	d.Show()
+	var azioni []fyne.CanvasObject
+	if len(l) == 1 {
+		azioni = collegamentiSenzaMappa(l[0].IP)
+	}
+	nav.Apri(tit, vistaDettaglio(azioni, container.NewVScroll(c)))
 }
 
 // esportaCSV: gli indirizzi in un file CSV.
@@ -325,8 +326,10 @@ func esportaCSV(l []osint.GeoIP) {
 	if len(l) == 0 {
 		return
 	}
-	d := dialog.NewFileSave(func(w fyne.URIWriteCloser, err error) {
-		if err != nil || w == nil {
+	salvaFile(T("mr_geo_esporta"), "morrigan-geo.csv", []filtroFile{{"CSV", []string{".csv"}}}, func(p string) {
+		w, err := os.Create(p)
+		if err != nil {
+			st.mostraErrore(err)
 			return
 		}
 		defer w.Close()
@@ -341,10 +344,7 @@ func esportaCSV(l []osint.GeoIP) {
 		if err := c.Error(); err != nil {
 			st.mostraErrore(err)
 		}
-	}, st.win)
-	d.SetFileName("morrigan-geo.csv")
-	d.SetFilter(storage.NewExtensionFileFilter([]string{".csv"}))
-	d.Show()
+	})
 }
 
 // --- pagina ---------------------------------------------------------------------------------
@@ -357,16 +357,17 @@ func paginaGeo() fyne.CanvasObject {
 	elenco.SetPlaceHolder("203.0.113.5\n198.51.100.7, 2001:db8::1")
 	elenco.SetMinRowsVisible(3)
 	apriFile := pulsanteLieve(T("mr_geo_apri_file"), func() {
-		d := dialog.NewFileOpen(func(r fyne.URIReadCloser, err error) {
-			if err != nil || r == nil {
+		scegliFile(T("mr_geo_apri_file"), "", nil, func(p string) {
+			f, err := os.Open(p)
+			if err != nil {
+				st.mostraErrore(err)
 				return
 			}
-			defer r.Close()
-			b, _ := io.ReadAll(io.LimitReader(r, 16<<20))
+			defer f.Close()
+			b, _ := io.ReadAll(io.LimitReader(f, 16<<20))
 			ips := osint.IndirizziDaTesto(string(b))
 			elenco.SetText(strings.Join(ips, "\n"))
-		}, st.win)
-		d.Show()
+		})
 	})
 	storico := widget.NewSelect(nil, nil)
 	storico.PlaceHolder = T("mr_geo_scegli_scan")
@@ -488,6 +489,10 @@ func paginaGeo() fyne.CanvasObject {
 	st.ascolta(tGeo, func() {
 		if st.GeoOrigine >= 0 {
 			origine.SetSelectedIndex(st.GeoOrigine)
+			if st.GeoOrigine == 0 && len(st.GeoElenco) > 0 {
+				elenco.SetText(strings.Join(st.GeoElenco, "\n"))
+				st.GeoElenco = nil
+			}
 			st.GeoOrigine = -1
 			avvia.OnTapped()
 		}
@@ -499,6 +504,14 @@ func paginaGeo() fyne.CanvasObject {
 }
 
 // mostraSullaMappa: apre la pagina Mappa IP con lo scan di un tipo.
+// mostraIndirizziSullaMappa: alcuni indirizzi sulla Mappa IP.
+func mostraIndirizziSullaMappa(ip []string) {
+	st.GeoElenco = append([]string(nil), ip...)
+	st.GeoOrigine = 0
+	st.vaiPagina("geo")
+	st.avvisa(tGeo)
+}
+
 func mostraSullaMappa(kind string) {
 	i := map[string]int{audit.KindAccess: 1, audit.KindExternal: 2, audit.KindPorts: 3}[kind]
 	st.GeoOrigine = i

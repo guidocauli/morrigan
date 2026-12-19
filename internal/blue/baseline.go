@@ -160,6 +160,17 @@ func RemoveBaseline(chiave string) error {
 	return scriviElenco(out)
 }
 
+// BaselineOfSummary: la linea di base di una serie (senza la copia).
+func BaselineOfSummary(kind, target, profile, ports string) (*Baseline, bool) {
+	k := kind + "|" + target + "|" + profile + "|" + ports
+	for _, b := range Baselines() {
+		if b.Key == k {
+			return &b, true
+		}
+	}
+	return nil, false
+}
+
 // BaselineOf: la linea di base della serie dello scan e la sua copia.
 func BaselineOf(s *audit.Scan) (*Baseline, *audit.Scan) {
 	k := Serie(s)

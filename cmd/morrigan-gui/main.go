@@ -40,6 +40,9 @@ type sezione struct {
 	pagina     fyne.CanvasObject
 	voce       *widget.Button
 	puntino    *canvas.Circle
+	// navigazione: le schede della pagina e i dettagli aperti
+	schede *container.AppTabs
+	pila   []*dettaglio
 }
 
 func main() {
@@ -102,6 +105,7 @@ func main() {
 	st.win = w
 	w.SetIcon(risorsaIcona)
 	w.SetContent(finestra(azione, bersaglio))
+	nav.tasti(w.Canvas())
 	w.Resize(fyne.NewSize(1180, 760))
 	st.caricaBase()
 	w.ShowAndRun()
@@ -133,29 +137,21 @@ func finestra(azione, bersaglio string) fyne.CanvasObject {
 		{id: "schedules", chiave: "mr_sez_programmati", crea: paginaProgrammati, gruppo: "mr_gruppo_archivio"},
 		{id: "deps", chiave: "mr_sez_dipendenze", crea: paginaDipendenze, gruppo: "mr_gruppo_sistema"},
 	}
-	contenuto := container.NewStack()
-	attiva := ""
-	var vai func(id string)
-	vai = func(id string) {
-		if id == attiva {
-			return
-		}
-		attiva = id
+	nav = nuovoNavigatore(sezioni)
+	nav.dopoCambio = func(attiva *sezione) {
 		for _, s := range sezioni {
-			if s.id == id {
-				if s.pagina == nil {
-					s.pagina = s.crea()
-				}
-				contenuto.Objects = []fyne.CanvasObject{s.pagina}
-				contenuto.Refresh()
-				s.voce.Importance = widget.HighImportance
-			} else {
-				s.voce.Importance = widget.LowImportance
+			imp := widget.LowImportance
+			if s == attiva {
+				imp = widget.HighImportance
 			}
-			s.voce.Refresh()
+			if s.voce != nil && s.voce.Importance != imp {
+				s.voce.Importance = imp
+				s.voce.Refresh()
+			}
 		}
 	}
-	st.vaiPagina = vai
+	vai := nav.Vai
+	st.vaiPagina = nav.VaiRadice
 
 	// --- sezioni ---
 	titolo := canvas.NewText("MORRIGAN", cCritico)
@@ -191,7 +187,15 @@ func finestra(azione, bersaglio string) fyne.CanvasObject {
 			g.TextStyle.Bold = true
 			menu.Add(container.NewPadded(g))
 		}
-		s.voce = widget.NewButton(T(s.chiave), func() { vai(s.id) })
+		// la voce della sezione aperta torna alla sua radice; le altre
+		// riportano la sezione com'era
+		s.voce = widget.NewButton(T(s.chiave), func() {
+			if nav.attiva == s {
+				nav.VaiRadice(s.id)
+			} else {
+				vai(s.id)
+			}
+		})
 		s.voce.Alignment = widget.ButtonAlignLeading
 		s.voce.Importance = widget.LowImportance
 		// puntino: lo scan in corso di questo tipo
@@ -291,7 +295,8 @@ func finestra(azione, bersaglio string) fyne.CanvasObject {
 		st.BersaglioPorte = bersaglio
 		st.avvisa(tPorte)
 	}
-	corpo := container.NewBorder(nil, nil, container.NewHBox(latoFisso, widget.NewSeparator()), nil, container.NewPadded(contenuto))
+	destra := container.NewBorder(nav.barra(), nil, nil, nil, nav.contenuto)
+	corpo := container.NewBorder(nil, nil, container.NewHBox(latoFisso, widget.NewSeparator()), nil, container.NewPadded(destra))
 	return container.NewBorder(nil, statoBasso, nil, nil, corpo)
 }
 

@@ -37,7 +37,7 @@ func paginaRete() fyne.CanvasObject {
 	erroreScan := paragrafo("", "error")
 	spariti := paragrafo("", "warning")
 
-	larghezze := []float32{130, 150, 0, 210, 190}
+	larghezze := []float32{130, 150, 0, 210, 230}
 	testa := intestazione(larghezze, "IP", "MAC", T("mr_produttore"), T("mr_nome"), "")
 	var dev []audit.Device
 	nuovi := map[string]bool{}
@@ -49,7 +49,7 @@ func paginaRete() fyne.CanvasObject {
 			porte := widget.NewButton(T("mr_porte_di"), nil)
 			porte.Importance = widget.LowImportance
 			return riga(larghezze, cella("", widget.MediumImportance), cella("", widget.MediumImportance), cella("", widget.LowImportance),
-				cella("", widget.MediumImportance), container.NewHBox(noto, porte))
+				cella("", widget.MediumImportance), container.NewHBox(noto, porte, pulsanteLieve("⋯", nil)))
 		},
 		func(i widget.ListItemID, o fyne.CanvasObject) {
 			if i >= len(dev) {
@@ -85,7 +85,8 @@ func paginaRete() fyne.CanvasObject {
 				impostaCella(nome, T("mr_sconosciuto"), widget.WarningImportance)
 			}
 			bott := c[4].(*fyne.Container).Objects
-			noto, porte := bott[0].(*widget.Button), bott[1].(*widget.Button)
+			noto, porte, altro := bott[0].(*widget.Button), bott[1].(*widget.Button), bott[2].(*widget.Button)
+			altro.OnTapped = func() { menuRisorsa(d.IP, altro) }
 			_, registrato := st.Noti[d.MAC]
 			if d.Known && registrato {
 				noto.SetText(T("mr_dimentica"))

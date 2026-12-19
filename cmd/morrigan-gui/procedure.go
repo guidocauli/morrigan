@@ -626,7 +626,7 @@ func procAccessi() {
 		ridisegna()
 	})
 	nuova := container.NewVBox(titoletto(T("mr_acc_nuova_fonte")),
-		riga([]float32{120, 120, 0}, id, tipo, percorso), container.NewBorder(nil, nil, nil, aggiungi, host), aggiungiErr)
+		riga([]float32{120, 120, 0}, id, tipo, campoPercorso(percorso, modoFile, T("mr_acc_scegli_log"), nil)), container.NewBorder(nil, nil, nil, aggiungi, host), aggiungiErr)
 
 	utenti := widget.NewSelect([]string{T("mr_acc_utenti_no"), "FreeIPA", T("mr_acc_utenti_file")}, nil)
 	fileUtenti := widget.NewEntry()
@@ -664,12 +664,12 @@ func procAccessi() {
 	}
 	errore := paragrafo("", "error")
 	corpo := container.NewVBox(paragrafo(T("mr_acc_aiuto_fonti"), "placeholder"), elenco, widget.NewSeparator(), nuova, widget.NewSeparator(),
-		campo(T("mr_acc_utenti"), container.NewBorder(nil, nil, utenti, nil, fileUtenti)),
+		campo(T("mr_acc_utenti"), container.NewBorder(nil, nil, utenti, nil, campoPercorso(fileUtenti, modoFile, T("mr_acc_utenti_file"), nil))),
 		campo(T("mr_acc_paesi"), paesi),
 		campo(T("mr_acc_orario"), riga([]float32{80, 80, 0}, oraDa, oraA, layout.NewSpacer())),
 		campo(T("mr_acc_soglia"), container.New(&larghezzaFissa{120}, soglia)),
 		campo(T("mr_acc_ignora"), ignora),
-		campo(T("mr_acc_geodb"), geodb), errore)
+		campo(T("mr_acc_geodb"), campoPercorso(geodb, modoFile, T("mr_acc_geodb"), []filtroFile{{"MaxMind (mmdb)", []string{".mmdb"}}})), errore)
 	var d dialog.Dialog
 	salva := pulsante(T("mr_salva"), func() {
 		n := &osint.ConfigAccessi{Sources: fonti, GeoDB: strings.TrimSpace(geodb.Text), Ignore: listaTesto(ignora.Text)}

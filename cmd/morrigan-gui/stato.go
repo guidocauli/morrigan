@@ -68,6 +68,8 @@ type stato struct {
 	PerimetroScelto string
 	// Mappa IP: l'origine chiesta da un'altra pagina (-1: nessuna)
 	GeoOrigine int
+	// Mappa IP: gli indirizzi chiesti da un'altra pagina (con GeoOrigine 0)
+	GeoElenco []string
 
 	// incarichi: tutti, l'attivo e quello mostrato nella pagina
 	Incarichi      []*engage.Engagement
