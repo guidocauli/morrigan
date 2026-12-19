@@ -17,6 +17,7 @@ package main
 
 import (
 	"fmt"
+	"os"
 	"strings"
 	"time"
 
@@ -25,7 +26,7 @@ import (
 	"github.com/guidocauli/morrigan/internal/i18n"
 )
 
-const usoIncarichi = "engagement [list] | new NAME --scope R[,R] [--exclude R] [--kind audit|blue|red|purple] [--client C] [--auth REF] [--by WHO] [--from DATE] [--to DATE] [--rules TEXT] [--id ID] [--use] | edit ID [options] | show|log|verify [ID] | use ID | leave | close|reopen ID | check TARGET [ID] | note TEXT"
+const usoIncarichi = "engagement [list] | new NAME --scope R[,R] [--exclude R] [--kind audit|blue|red|purple] [--client C] [--auth REF] [--by WHO] [--from DATE] [--to DATE] [--rules TEXT] [--id ID] [--use] | edit ID [options] | show|log|verify [ID] | use ID | leave | close|reopen ID | check TARGET [ID] | note TEXT | report [ID] [--format pdf|html|docx|md|json|csv] [--summary] [--status S,…|open] [--min-severity S] [--no-log] [-o FILE]"
 
 const usoRilievi = "findings [--status S|open] [--engagement ID] | finding show ID | finding set ID [--status S] [--severity S] [--owner O] [--due DATE] [--title T] [--asset A] [--recommendation R] [--note N] [--evidence T] | finding add --title T [--severity S] [--asset A] [--description D] [--recommendation R] | finding import SCAN"
 
@@ -307,6 +308,8 @@ func cmdIncarichi(args []string) error {
 		}
 		fmt.Println(i18n.Sprintf("%s is in the scope of %s.", resto[0], e.ID))
 		return nil
+	case "report":
+		return reportIncarico(resto)
 	case "note":
 		id := engage.Active()
 		if id == "" {
@@ -374,7 +377,7 @@ func rigaRegistro(a engage.Action) string {
 			p = append(p, x)
 		}
 	}
-	for _, k := range []string{"status", "severity", "error", "new_findings", "reopened", "verified"} {
+	for _, k := range []string{"status", "severity", "error", "new_findings", "reopened", "verified", "format", "sha256"} {
 		if v := a.Data[k]; v != "" {
 			p = append(p, k+"="+v)
 		}
@@ -608,4 +611,70 @@ func mostraRilievo(f *engage.Finding) {
 			fmt.Printf("  %s %s %s %s\n", data(h.Time), h.Operator, cambio, h.Note)
 		}
 	}
+}
+
+// reportIncarico: morrigan engagement report [ID] [opzioni]
+func reportIncarico(args []string) error {
+	o := engage.ReportOptions{Version: version}
+	formato, uscita := engage.FmtPDF, ""
+	var id []string
+	for i := 0; i < len(args); i++ {
+		valore := func() (string, error) {
+			if i+1 < len(args) {
+				i++
+				return args[i], nil
+			}
+			return "", i18n.Errorf("%s needs a value", args[i])
+		}
+		var err error
+		switch a := args[i]; a {
+		case "--summary":
+			o.Cut = engage.CutSummary
+		case "--no-log":
+			o.NoLog = true
+		case "--format", "-f":
+			formato, err = valore()
+		case "--status":
+			var v string
+			v, err = valore()
+			o.Statuses = append(o.Statuses, strings.Split(v, ",")...)
+		case "--min-severity":
+			o.MinSeverity, err = valore()
+		case "-o", "--output":
+			uscita, err = valore()
+		default:
+			if strings.HasPrefix(a, "-") {
+				return i18n.Errorf("unknown option: %s", a)
+			}
+			id = append(id, a)
+		}
+		if err != nil {
+			return err
+		}
+	}
+	e, err := incaricoDa(id)
+	if err != nil {
+		return err
+	}
+	r, err := engage.BuildReport(e.ID, o)
+	if err != nil {
+		return err
+	}
+	if uscita == "-" {
+		b, err := r.Render(formato)
+		if err != nil {
+			return err
+		}
+		_, err = os.Stdout.Write(b)
+		return err
+	}
+	p, err := engage.WriteReport(r, formato, uscita)
+	if err != nil {
+		return err
+	}
+	if jsonOut {
+		return printJSON(map[string]string{"file": p, "format": formato})
+	}
+	fmt.Println(p)
+	return nil
 }

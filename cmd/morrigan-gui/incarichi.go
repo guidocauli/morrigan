@@ -9,6 +9,9 @@ package main
 
 import (
 	"fmt"
+	"net/url"
+	"os"
+	"path/filepath"
 	"strings"
 	"time"
 
@@ -19,6 +22,7 @@ import (
 	"fyne.io/fyne/v2/widget"
 
 	"github.com/guidocauli/morrigan/internal/engage"
+	"github.com/guidocauli/morrigan/internal/paths"
 )
 
 // massimo di righe mostrate (rilievi, registro): il resto con la riga di comando
@@ -30,6 +34,7 @@ func paginaIncarichi() fyne.CanvasObject {
 	scelta := widget.NewSelect(nil, nil)
 	scelta.PlaceHolder = T("eng_nessuno")
 	nuovo := pulsante(T("eng_nuovo"), func() { formIncarico(nil) })
+	report := pulsanteLieve(T("eng_report"), nil)
 	modifica := pulsanteLieve(T("eng_modifica"), nil)
 	attiva := pulsanteLieve("", nil)
 	chiudi := pulsanteLieve("", nil)
@@ -249,6 +254,7 @@ func paginaIncarichi() fyne.CanvasObject {
 			modifica.Hide()
 			attiva.Hide()
 			chiudi.Hide()
+			report.Hide()
 			impostaParagrafo(statoAttivo, "", "placeholder")
 			return
 		}
@@ -258,7 +264,9 @@ func paginaIncarichi() fyne.CanvasObject {
 		modifica.Show()
 		attiva.Show()
 		chiudi.Show()
+		report.Show()
 		modifica.OnTapped = func() { formIncarico(e) }
+		report.OnTapped = func() { formReport(e) }
 		if st.IncaricoAttivo == e.ID {
 			attiva.SetText(T("eng_disattiva"))
 			attiva.OnTapped = func() { st.attivaIncarico("") }
@@ -335,7 +343,7 @@ func paginaIncarichi() fyne.CanvasObject {
 	aggiorna()
 
 	testa := container.NewVBox(aiuto,
-		container.NewBorder(nil, nil, titoletto(T("eng_incarico")), container.NewHBox(modifica, attiva, chiudi, nuovo), scelta),
+		container.NewBorder(nil, nil, titoletto(T("eng_incarico")), container.NewHBox(report, modifica, attiva, chiudi, nuovo), scelta),
 		statoAttivo, widget.NewSeparator())
 	return container.NewBorder(testa, nil, nil, nil, corpo)
 }
@@ -689,4 +697,75 @@ func fonteRilievo(s string) string {
 		return T("eng_f_manuale")
 	}
 	return T("mr_tipo_" + s)
+}
+
+// --- report -----------------------------------------------------------------------------
+
+func formReport(e *engage.Engagement) {
+	nomiFormati := make([]string, len(engage.Formats))
+	for i, f := range engage.Formats {
+		nomiFormati[i] = T("eng_rep_fmt_" + f)
+	}
+	formato := widget.NewSelect(nomiFormati, nil)
+	formato.SetSelectedIndex(0)
+	tagli := []string{T("eng_rep_full"), T("eng_rep_summary")}
+	taglio := widget.NewRadioGroup(tagli, nil)
+	taglio.Required = true
+	taglio.SetSelected(tagli[0])
+	soloAperti := widget.NewCheck(T("eng_rep_solo_aperti"), nil)
+	nomiGrav := []string{T("eng_rep_tutte_gravita")}
+	for _, g := range engage.Severities {
+		nomiGrav = append(nomiGrav, T("eng_rep_da", T("eng_g_"+g)))
+	}
+	gravita := widget.NewSelect(nomiGrav, nil)
+	gravita.SetSelectedIndex(0)
+	registro := widget.NewCheck(T("eng_rep_registro"), nil)
+	registro.SetChecked(true)
+	taglio.OnChanged = func(v string) {
+		if v == tagli[1] {
+			registro.Disable()
+		} else {
+			registro.Enable()
+		}
+	}
+	esito := paragrafo("", "placeholder")
+	corpo := container.NewVBox(paragrafo(T("eng_rep_aiuto"), "placeholder"),
+		campo(T("eng_rep_formato"), formato), taglio,
+		container.NewGridWithColumns(2, soloAperti, gravita), registro, esito)
+	var d dialog.Dialog
+	genera := pulsante(T("eng_rep_genera"), func() {
+		o := engage.ReportOptions{Version: version, NoLog: !registro.Checked}
+		if taglio.Selected == tagli[1] {
+			o.Cut = engage.CutSummary
+		}
+		if soloAperti.Checked {
+			o.Statuses = []string{"open"}
+		}
+		if i := gravita.SelectedIndex(); i > 0 {
+			o.MinSeverity = engage.Severities[i-1]
+		}
+		f := engage.Formats[max(0, formato.SelectedIndex())]
+		r, err := engage.BuildReport(e.ID, o)
+		if err != nil {
+			impostaParagrafo(esito, err.Error(), "error")
+			return
+		}
+		p, err := engage.WriteReport(r, f, "")
+		if err != nil {
+			impostaParagrafo(esito, err.Error(), "error")
+			return
+		}
+		d.Hide()
+		st.caricaIncarichi()
+		st.apriURL((&url.URL{Scheme: "file", Path: filepath.ToSlash(p)}).String())
+	})
+	cartella := pulsanteLieve(T("eng_rep_cartella"), func() {
+		p := filepath.Join(paths.ReportDir(), e.ID)
+		_ = os.MkdirAll(p, 0o700)
+		st.apriURL((&url.URL{Scheme: "file", Path: filepath.ToSlash(p)}).String())
+	})
+	d = dialog.NewCustomWithoutButtons(T("eng_report")+" · "+e.Name, container.NewBorder(nil,
+		container.NewHBox(cartella, layout.NewSpacer(), pulsanteLieve(T("mr_annulla"), func() { d.Hide() }), genera), nil, nil, corpo), st.win)
+	d.Resize(fyne.NewSize(560, 420))
+	d.Show()
 }

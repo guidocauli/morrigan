@@ -282,6 +282,13 @@ func ReportName(s *Scan, ext string) string {
 	return "morrigan-" + s.Kind + "-" + t + "-" + s.Started.Format("20060102-1504") + "." + ext
 }
 
+// ControlliISO: i controlli ISO/IEC 27001:2022 di cui uno scan del tipo è
+// un'evidenza, e il loro nome nella lingua attiva.
+func ControlliISO(kind string) []string { return controlliISO[kind] }
+
+// NomeControlloISO: "8.8 Gestione delle vulnerabilità tecniche".
+func NomeControlloISO(c string) string { return i18n.T("ui.mr_iso_" + strings.ReplaceAll(c, ".", "_")) }
+
 // controlliISO: i controlli dell'Annex A di ISO/IEC 27001:2022 di cui il
 // report di ogni tipo di scan è un'evidenza.
 var controlliISO = map[string][]string{

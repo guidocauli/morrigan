@@ -211,6 +211,8 @@ Windows e macOS.
                [--client C] [--auth RIF] [--by CHI] [--from DATA] [--to DATA] [--rules T] [--use]
     engagement edit ID … | show|log|verify [ID] | use ID | leave | close|reopen ID
     engagement check BERSAGLIO [ID] | note TESTO
+    engagement report [ID] [--format pdf|html|docx|md|json|csv] [--summary]
+               [--status S,…|open] [--min-severity S] [--no-log] [-o FILE|-]
     findings [--status STATO|open] [--engagement ID]
     finding show ID | set ID [--status S] [--severity S] [--owner O] [--due DATA] [--note N] [--evidence T]
     finding add --title T [--severity S] [--asset A] | finding import SCAN
@@ -241,6 +243,15 @@ incarico attivo:
   è nuovo → confermato → in correzione → risolto → verificato, oppure rischio
   accettato o falso positivo; un rilievo risolto che uno scan non trova più
   diventa verificato, uno che riappare viene riaperto.
+
+Il report dell'incarico (`morrigan engagement report` o il pulsante Report)
+raccoglie autorizzazione, perimetro e regole, scan eseguiti e fermati,
+rilievi con prove e storia, i controlli ISO/IEC 27001 di cui gli scan sono
+evidenza e l'ultima impronta del registro. Due tagli: tecnico (rilievi in
+dettaglio e registro in appendice) e sintesi per la direzione. Formati: PDF,
+HTML stampabile, Word (.docx, si apre anche con LibreOffice), Markdown, JSON
+con tutti i dati, CSV dei rilievi. I report vanno nella cartella dei report,
+sotto l'incarico; ognuno resta nel registro con la sua impronta SHA-256.
 
 I dati stanno nella cartella dei dati, in `engagements/ID/`
 (`engagement.json`, `log.jsonl`, `findings.json`).
@@ -316,4 +327,5 @@ NetBSD. Le crea il workflow `.github/workflows/release.yml` al push di un tag
 
 ## Licenza
 
-GPL-3.0
+GPL-3.0. Il PDF dei report usa go-pdf/fpdf (MIT) e i caratteri Go
+(licenza BSD, incorporati nel file PDF).

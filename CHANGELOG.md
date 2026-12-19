@@ -2,6 +2,14 @@
 
 ## In sviluppo
 
+### Report degli incarichi
+- Report tecnico o di sintesi per la direzione: autorizzazione, perimetro,
+  scan eseguiti e fermati, rilievi per gravità e stato, priorità, rilievi con
+  prove e storia, controlli ISO/IEC 27001, integrità del registro.
+- Formati: PDF (scritto da Morrigan, senza programmi esterni), HTML
+  stampabile, Word .docx (anche LibreOffice), Markdown, JSON, CSV dei rilievi.
+- Ogni report prodotto va nel registro delle azioni con la sua impronta.
+
 ### Incarichi, registro delle azioni, rilievi
 - Incarichi: perimetro autorizzato (indirizzi, reti, intervalli, nomi,
   domini, esclusioni), autorizzazione, periodo, regole di ingaggio. Pagina
