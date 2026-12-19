@@ -3,6 +3,7 @@
 package main
 
 import (
+	"runtime"
 	"testing"
 
 	"fyne.io/fyne/v2"
@@ -124,7 +125,11 @@ func TestFiltroVaiA(t *testing.T) {
 }
 
 func TestPercorsoDaURI(t *testing.T) {
-	if p := percorsoDaURI("file:///tmp/a%20b/c.txt"); p != "/tmp/a b/c.txt" {
+	atteso := "/tmp/a b/c.txt"
+	if runtime.GOOS == "windows" {
+		atteso = `tmp\a b\c.txt`
+	}
+	if p := percorsoDaURI("file:///tmp/a%20b/c.txt"); p != atteso {
 		t.Errorf("%q", p)
 	}
 	if percorsoDaURI("https://x/y") != "" {
