@@ -13,6 +13,7 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"sync"
 	"testing"
@@ -436,7 +437,8 @@ func TestConfigAvvisi(t *testing.T) {
 	if SaveAlerts(a) == nil {
 		t.Error("webhook non http accettato")
 	}
-	if fi, err := os.Stat(alertsPath()); err != nil || fi.Mode().Perm() != 0o600 {
+	// i permessi Unix (su Windows valgono le ACL della cartella dell'utente)
+	if fi, err := os.Stat(alertsPath()); err != nil || (runtime.GOOS != "windows" && fi.Mode().Perm() != 0o600) {
 		t.Error("permessi del file degli avvisi")
 	}
 }
