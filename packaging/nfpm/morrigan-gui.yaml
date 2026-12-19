@@ -1,0 +1,56 @@
+# Morrigan — Guido Cauli <guido.cauli@gmail.com> — pacchetto dell'interfaccia grafica (nfpm)
+name: morrigan-gui
+arch: ${ARCH}
+platform: linux
+version: ${VERSIONE}
+release: 1
+section: net
+priority: optional
+maintainer: Guido Cauli <guido.cauli@gmail.com>
+vendor: Guido Cauli
+homepage: https://github.com/guidocauli/morrigan
+license: GPL-3.0-only
+description: |
+  Graphical interface of Morrigan (Fyne): pages, charts, maps and wizards
+  for LAN, ports, CVEs, local audit, logs, OSINT and history.
+contents:
+  - src: dist/nfpm/morrigan-gui
+    dst: /usr/bin/morrigan-gui
+    file_info: { mode: 0755 }
+  - src: packaging/io.github.guidocauli.morrigan.desktop
+    dst: /usr/share/applications/io.github.guidocauli.morrigan.desktop
+  - src: packaging/morrigan.svg
+    dst: /usr/share/icons/hicolor/scalable/apps/morrigan.svg
+  - src: packaging/morrigan.png
+    dst: /usr/share/icons/hicolor/256x256/apps/morrigan.png
+overrides:
+  deb:
+    depends:
+      - morrigan (= ${VERSIONE}-1)
+      - libc6 (>= ${GLIBC})
+      - libgl1
+      - libx11-6
+      - libxcursor1
+      - libxrandr2
+      - libxinerama1
+      - libxi6
+      - libxxf86vm1
+      - libxkbcommon0
+      - libwayland-client0
+    recommends: [libwayland-cursor0, libwayland-egl1]
+  rpm:
+    depends:
+      - morrigan = ${VERSIONE}-1
+      - glibc >= ${GLIBC}
+      - mesa-libGL
+      - libX11
+      - libXcursor
+      - libXrandr
+      - libXinerama
+      - libXi
+      - libXxf86vm
+      - libxkbcommon
+      - libwayland-client
+    recommends: [libwayland-cursor, libwayland-egl]
+  archlinux:
+    depends: [morrigan, libglvnd, libx11, libxcursor, libxrandr, libxinerama, libxi, libxxf86vm, libxkbcommon, wayland]

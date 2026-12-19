@@ -84,6 +84,18 @@ jobs:
             ;;
           esac
           cp README.md LICENSE CHANGELOG.md "out/$P/"
+          # l'installatore usa i programmi già compilati accanto a sé
+          case "${{ matrix.nome }}" in
+          windows-*) cp install.ps1 "out/$P/" ;;
+          *) cp install.sh "out/$P/" ;;
+          esac
+          # pacchetti delle distribuzioni: .deb, .rpm e Arch
+          case "${{ matrix.nome }}" in
+          linux-*)
+            go install github.com/goreleaser/nfpm/v2/cmd/nfpm@latest
+            N=${{ matrix.nome }}; sh packaging/pacchetti.sh "$V" "${N#linux-}" "out/$P/morrigan" "out/$P/morrigan-gui" out
+            ;;
+          esac
           cd out
           case "${{ matrix.nome }}" in
           linux-*) tar -czf "$P.tar.gz" "$P" ;;
@@ -97,6 +109,9 @@ jobs:
           path: |
             out/*.tar.gz
             out/*.zip
+            out/*.deb
+            out/*.rpm
+            out/*.pkg.tar.zst
 
   bsd:
     runs-on: ubuntu-latest

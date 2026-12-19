@@ -186,6 +186,36 @@ REGISTRO=$T/r FINTI_INSTALLATI="" FINTI_ASSENTI="" MORRIGAN_GO_VERSION=go1.25.0 
 contiene "$T/u" "Go missing or too old (go1.19)" "Go vecchio: riconosciuto"
 contiene "$T/u" "https://go.dev/dl/go1.25.0.linux-" "Go vecchio: scarica la versione ufficiale"
 
+# --- pacchetto di una release: programmi già compilati, niente Go --------------------------
+PK=$T/pacchetto
+mkdir -p "$PK"
+cp "$INST" "$PK/install.sh"
+cp packaging/io.github.guidocauli.morrigan.desktop packaging/morrigan.svg "$PK/"
+# programmi finti di questo sistema (rispondono a version)
+for b in morrigan morrigan-gui; do
+	printf '#!/bin/sh\necho "{\\"version\\":\\"9.9.9\\"}"\n' >"$PK/$b"
+	chmod 755 "$PK/$b"
+done
+osrel "$T/osrel-deb" debian ""
+: >"$T/r"
+REGISTRO=$T/r FINTI_INSTALLATI="" FINTI_ASSENTI="" MORRIGAN_PM=apt-get MORRIGAN_OS_RELEASE=$T/osrel-deb \
+	PATH="$FINTI:/usr/bin:/bin" HOME=$T/casa sh "$PK/install.sh" --yes --lang en --user >"$T/u" 2>&1
+contiene "$T/u" "Programs already built" "pacchetto: usa i programmi già compilati"
+manca "$T/u" "go.dev/dl" "pacchetto: niente Go"
+installazioni "$T/r"
+contiene "$T/r.ins" "libxkbcommon0" "pacchetto: librerie della GUI (apt)"
+manca "$T/r.ins" "golang-go" "pacchetto: niente dipendenze di compilazione"
+if [ -x "$T/casa/.local/bin/morrigan-gui" ] && [ -f "$T/casa/.local/share/applications/io.github.guidocauli.morrigan.desktop" ]; then
+	passa "pacchetto: installati programmi e voce di menu"
+else
+	fallisce "pacchetto: installati programmi e voce di menu" "$(cat "$T/u")"
+fi
+# programmi di un altro sistema: si ferma con un messaggio chiaro
+printf '\177ELF finto' >"$PK/morrigan"
+chmod 755 "$PK/morrigan"
+REGISTRO=$T/r PATH="$FINTI:/usr/bin:/bin" HOME=$T/casa2 sh "$PK/install.sh" --yes --lang en --user --no-deps >"$T/u" 2>&1
+contiene "$T/u" "download the right package" "pacchetto: architettura sbagliata riconosciuta"
+
 # --- compilazione e installazione vere --------------------------------------------------------
 if [ "$COSTRUISCI" = 1 ]; then
 	P=$T/prefisso

@@ -121,6 +121,7 @@ func finestra(azione, bersaglio string) fyne.CanvasObject {
 		{id: "geo", chiave: "mr_sez_geo", crea: paginaGeo, gruppo: "mr_gruppo_osint"},
 		{id: "history", chiave: "mr_sez_storico", crea: paginaStorico, gruppo: "mr_gruppo_archivio"},
 		{id: "schedules", chiave: "mr_sez_programmati", crea: paginaProgrammati, gruppo: "mr_gruppo_archivio"},
+		{id: "deps", chiave: "mr_sez_dipendenze", crea: paginaDipendenze, gruppo: "mr_gruppo_sistema"},
 	}
 	contenuto := container.NewStack()
 	attiva := ""
@@ -172,6 +173,8 @@ func finestra(azione, bersaglio string) fyne.CanvasObject {
 		menu.Add(container.NewStack(s.voce, p))
 	}
 	mancano := paragrafo("", "error")
+	vaiDipendenze := pulsanteLieve(T("mr_sez_dipendenze"), func() { vai("deps") })
+	vaiDipendenze.Hide()
 	aggiornaMancano := func() {
 		var m []string
 		for k, v := range st.Strumenti {
@@ -189,10 +192,15 @@ func finestra(azione, bersaglio string) fyne.CanvasObject {
 			t = T("mr_mancano", strings.Join(m, ", "))
 		}
 		impostaParagrafo(mancano, t, "error")
+		if t != "" {
+			vaiDipendenze.Show()
+		} else {
+			vaiDipendenze.Hide()
+		}
 	}
 	st.ascolta(tBase, aggiornaMancano)
 	crediti := testo("Guido Cauli <guido.cauli@gmail.com>", cTestoDim, 10)
-	lato := container.NewBorder(menu, container.NewVBox(mancano, crediti), nil, nil)
+	lato := container.NewBorder(menu, container.NewVBox(mancano, vaiDipendenze, crediti), nil, nil)
 	latoFisso := container.New(&larghezzaFissa{200}, lato)
 
 	// --- stato: scan in corso, errori ---

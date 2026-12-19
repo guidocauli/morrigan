@@ -65,6 +65,26 @@ jobs:
           if (-not (Test-Path "$env:LOCALAPPDATA\Programs\Morrigan\morrigan-gui.exe")) { throw "manca la GUI" }
           ./install.ps1 -Uninstall -Yes -Lang en
           if (Test-Path "$env:LOCALAPPDATA\Programs\Morrigan") { throw "non disinstallato" }
+          # come dall'archivio della release: programmi già compilati, niente go.mod
+          $p = Join-Path $env:RUNNER_TEMP 'pacchetto'
+          New-Item -ItemType Directory -Force $p | Out-Null
+          go build -o (Join-Path $p 'morrigan.exe') ./cmd/morrigan
+          Copy-Item install.ps1, README.md, LICENSE $p
+          & (Join-Path $p 'install.ps1') -NoDeps -Yes -Lang en
+          & "$env:LOCALAPPDATA\Programs\Morrigan\morrigan.exe" version
+          if (Test-Path "$env:LOCALAPPDATA\Programs\Morrigan\morrigan-gui.exe") { throw "GUI inattesa" }
+          & (Join-Path $p 'install.ps1') -Uninstall -Yes -Lang en
+      - name: Pacchetti delle distribuzioni (Linux)
+        if: runner.os == 'Linux'
+        run: |
+          go install github.com/goreleaser/nfpm/v2/cmd/nfpm@latest
+          CGO_ENABLED=0 go build -o /tmp/morrigan ./cmd/morrigan
+          go build -o /tmp/morrigan-gui ./cmd/morrigan-gui
+          sh packaging/pacchetti.sh 0.0.0 amd64 /tmp/morrigan /tmp/morrigan-gui /tmp/pacchetti
+          sudo apt-get install -y /tmp/pacchetti/morrigan_0.0.0-1_amd64.deb /tmp/pacchetti/morrigan-gui_0.0.0-1_amd64.deb
+          morrigan version
+          test -f /usr/share/applications/io.github.guidocauli.morrigan.desktop
+          sudo apt-get remove -y morrigan-gui morrigan
       - uses: actions/upload-artifact@v4
         with:
           name: morrigan-${{ runner.os }}

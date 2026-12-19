@@ -2,6 +2,17 @@
 
 ## In sviluppo
 
+### Installazione e dipendenze
+- `morrigan deps` e pagina Sistema → Dipendenze: cosa serve, cosa c'è, cosa
+  manca, con il comando di installazione per il gestore di pacchetti del
+  sistema (apt, dnf, pacman, zypper, apk, xbps, pkg, Homebrew, winget…).
+- Pacchetti .deb, .rpm e Arch (amd64, arm64) nella release: `morrigan` (riga
+  di comando, dipende da nmap) e `morrigan-gui` (dipende da `morrigan` e dalle
+  librerie grafiche).
+- L'installatore negli archivi della release usa i programmi già compilati:
+  installa solo le dipendenze per usarli, senza Go né compilatore.
+- README: tabella delle dipendenze necessarie, consigliate e facoltative.
+
 ### Interfaccia
 - Menu in gruppi (rete locale, questa macchina, OSINT, archivio); ogni pagina
   con le tessere di sintesi in alto e i risultati in schede.

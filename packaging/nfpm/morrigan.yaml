@@ -1,0 +1,42 @@
+# Morrigan — Guido Cauli <guido.cauli@gmail.com> — pacchetto della riga di comando (nfpm)
+name: morrigan
+arch: ${ARCH}
+platform: linux
+version: ${VERSIONE}
+release: 1
+section: net
+priority: optional
+maintainer: Guido Cauli <guido.cauli@gmail.com>
+vendor: Guido Cauli
+homepage: https://github.com/guidocauli/morrigan
+license: GPL-3.0-only
+description: |
+  Morrigan, security auditor and OSINT tool: LAN discovery, port scan,
+  local audit, CVEs of the services, external attack surface, access
+  analysis from logs, history and reports. Command line and local API.
+contents:
+  - src: dist/nfpm/morrigan
+    dst: /usr/bin/morrigan
+    file_info: { mode: 0755 }
+  - src: README.md
+    dst: /usr/share/doc/morrigan/README.md
+  - src: LICENSE
+    dst: /usr/share/doc/morrigan/LICENSE
+overrides:
+  deb:
+    depends: [nmap]
+    recommends: [arp-scan, pkexec, iproute2, libnotify-bin, morrigan-gui]
+    suggests: [dnstwist, freeipa-client, geoipupdate]
+  rpm:
+    depends: [nmap]
+    recommends: [arp-scan, polkit, iproute, libnotify, morrigan-gui]
+    suggests: [freeipa-client, geoipupdate]
+  archlinux:
+    depends: [nmap]
+    recommends:
+      - "arp-scan: faster LAN discovery"
+      - "polkit: scans with privileges"
+      - "libnotify: notifications of scheduled scans"
+      - "morrigan-gui: graphical interface"
+      - "dnstwist: look-alike domains"
+      - "geoipupdate: offline IP geolocation"

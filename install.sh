@@ -53,6 +53,9 @@ t_it() {
 	no_xcode) echo 'Mancano gli strumenti da riga di comando di Xcode: si apre l'\''installazione, poi rilancia questo script' ;;
 	dip_run) echo 'Dipendenze per usare Morrigan' ;;
 	dip_build) echo 'Dipendenze per compilarlo' ;;
+	dip_gui) echo 'Librerie per l'\''interfaccia grafica' ;;
+	precompilato) echo 'Programmi già compilati in %s: niente Go né compilatore' ;;
+	precompilato_arch) echo 'I programmi di questo pacchetto sono per %s, questo sistema è %s: scarica il pacchetto giusto' ;;
 	presente) echo 'già presente' ;;
 	installo) echo 'installo %s' ;;
 	non_disp) echo '%s non disponibile in questo sistema (facoltativo)' ;;
@@ -104,6 +107,9 @@ t_en() {
 	no_xcode) echo 'Xcode command line tools are missing: the installer opens, then run this script again' ;;
 	dip_run) echo 'Dependencies to use Morrigan' ;;
 	dip_build) echo 'Dependencies to build it' ;;
+	dip_gui) echo 'Libraries for the graphical interface' ;;
+	precompilato) echo 'Programs already built in %s: no Go or compiler needed' ;;
+	precompilato_arch) echo 'The programs in this package are for %s, this system is %s: download the right package' ;;
 	presente) echo 'already present' ;;
 	installo) echo 'installing %s' ;;
 	non_disp) echo '%s not available on this system (optional)' ;;
@@ -267,6 +273,16 @@ Darwin)
 	GOOS=$(echo "$OS" | tr '[:upper:]' '[:lower:]')
 	;;
 esac
+# pacchetto di una release: i programmi già compilati accanto a questo
+# script (e niente sorgente): non servono Go né il compilatore
+QUI=$(cd "$(dirname "$0")" && pwd)
+PRECOMPILATO=0
+if [ -x "$QUI/morrigan" ] && [ ! -f "$QUI/go.mod" ]; then
+	PRECOMPILATO=1
+	# la GUI: accanto, o dentro Morrigan.app su macOS
+	if [ ! -x "$QUI/morrigan-gui" ] && [ ! -x "$QUI/Morrigan.app/Contents/MacOS/morrigan-gui" ]; then GUI=0; fi
+fi
+
 # il gestore di pacchetti di sistema dichiarato in MORRIGAN_PM vince (prove)
 PM=${MORRIGAN_PM:-$PM}
 info sistema "$OS/$ARCH" "${DISTRO:-?}" "${PM:-—}"
@@ -353,6 +369,18 @@ pacchetti_run() {
 	pkg_add) echo "nmap ?arp-scan ?libnotify ?xdg-user-dirs" ;;
 	pkgin) echo "nmap ?arp-scan ?libnotify ?xdg-user-dirs" ;;
 	brew) echo "nmap ?arp-scan" ;;
+	esac
+}
+
+# librerie per usare la GUI già compilata (Fyne: OpenGL, X11, Wayland)
+pacchetti_gui_run() {
+	case $PM in
+	apt-get) echo "libgl1 libx11-6 libxcursor1 libxrandr2 libxinerama1 libxi6 libxxf86vm1 libxkbcommon0 libwayland-client0 ?libwayland-cursor0 ?libwayland-egl1" ;;
+	dnf | yum) echo "mesa-libGL libX11 libXcursor libXrandr libXinerama libXi libXxf86vm libxkbcommon libwayland-client ?libwayland-cursor ?libwayland-egl" ;;
+	pacman) echo "libglvnd mesa libx11 libxcursor libxrandr libxinerama libxi libxxf86vm libxkbcommon wayland" ;;
+	zypper) echo "Mesa-libGL1 libX11-6 libXcursor1 libXrandr2 libXinerama1 libXi6 libXxf86vm1 libxkbcommon0 libwayland-client0" ;;
+	apk) echo "mesa-gl libx11 libxcursor libxrandr libxinerama libxi libxxf86vm libxkbcommon wayland-libs-client" ;;
+	xbps-install) echo "libGL libX11 libXcursor libXrandr libXinerama libXi libXxf86vm libxkbcommon wayland" ;;
 	esac
 }
 
@@ -537,7 +565,11 @@ if [ "$DIPENDENZE" = 1 ]; then
 		passo dip_run
 		# shellcheck disable=SC2046
 		dipendenze $(pacchetti_run)
-		if [ "$COMPILA" = 1 ]; then
+		if [ "$PRECOMPILATO" = 1 ] && [ "$GUI" = 1 ] && [ "$GOOS" = linux ]; then
+			passo dip_gui
+			# shellcheck disable=SC2046
+			dipendenze $(pacchetti_gui_run)
+		elif [ "$COMPILA" = 1 ] && [ "$PRECOMPILATO" = 0 ]; then
 			passo dip_build
 			# shellcheck disable=SC2046
 			dipendenze $(pacchetti_build)
@@ -551,6 +583,21 @@ if [ "$COMPILA" = 0 ]; then
 	exit 0
 fi
 
+if [ "$PRECOMPILATO" = 1 ]; then
+	info precompilato "$QUI"
+	# i programmi devono essere di questo sistema
+	if ! "$QUI/morrigan" version >/dev/null 2>&1; then
+		fine precompilato_arch "$(file -b "$QUI/morrigan" 2>/dev/null | cut -d, -f1-2)" "$GOOS/$ARCH"
+	fi
+	SRC=$QUI
+	OUT=$(mktemp -d)
+	cp "$QUI/morrigan" "$OUT/morrigan"
+	if [ "$GUI" = 1 ]; then
+		if [ -x "$QUI/morrigan-gui" ]; then cp "$QUI/morrigan-gui" "$OUT/morrigan-gui"; else cp "$QUI/Morrigan.app/Contents/MacOS/morrigan-gui" "$OUT/morrigan-gui"; fi
+	fi
+	VERSIONE=$("$QUI/morrigan" --json version 2>/dev/null | sed -n 's/.*"version":"\([^"]*\)".*/\1/p')
+	[ -n "$VERSIONE" ] || VERSIONE=dev
+else
 # --- Go ------------------------------------------------------------------------------
 
 scarica() { # URL FILE
@@ -615,7 +662,6 @@ export GOTOOLCHAIN
 
 # --- sorgente e compilazione -----------------------------------------------------------
 
-QUI=$(cd "$(dirname "$0")" && pwd)
 if [ -f "$QUI/go.mod" ] && grep -q '^module github.com/guidocauli/morrigan' "$QUI/go.mod"; then
 	SRC=$QUI
 else
@@ -643,7 +689,15 @@ if [ "$GUI" = 1 ]; then
 	(cd "$SRC" && CGO_ENABLED=1 esegui go build -trimpath -ldflags "$LDF" -o "$OUT/morrigan-gui" ./cmd/morrigan-gui)
 fi
 
+fi
+
 # --- installazione ---------------------------------------------------------------------
+
+# icona e voce di menu: in packaging/ nel sorgente, accanto nel pacchetto
+RIS=$SRC/packaging
+[ -d "$RIS" ] || RIS=$SRC
+ICNS=$RIS/morrigan.icns
+[ -f "$ICNS" ] || ICNS=$SRC/Morrigan.app/Contents/Resources/morrigan.icns
 
 passo installa_in "$PREFIX"
 in_prefisso mkdir -p "$PREFIX/bin"
@@ -655,7 +709,7 @@ if [ "$GUI" = 1 ]; then
 		if [ "$UTENTE" = 1 ] || [ ! -w /Applications ]; then app=$HOME/Applications/Morrigan.app; else app=/Applications/Morrigan.app; fi
 		esegui mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources"
 		esegui install -m 755 "$OUT/morrigan-gui" "$app/Contents/MacOS/morrigan-gui"
-		esegui install -m 644 "$SRC/packaging/morrigan.icns" "$app/Contents/Resources/morrigan.icns"
+		esegui install -m 644 "$ICNS" "$app/Contents/Resources/morrigan.icns"
 		if [ "$PROVA" = 0 ]; then
 			cat >"$app/Contents/Info.plist" <<EOF
 <?xml version="1.0" encoding="UTF-8"?>
@@ -680,10 +734,10 @@ EOF
 		# voce di menu e icona (freedesktop)
 		desk=$(mktemp)
 		sed "s|^Exec=morrigan-gui|Exec=$PREFIX/bin/morrigan-gui|; s|^TryExec=morrigan-gui|TryExec=$PREFIX/bin/morrigan-gui|" \
-			"$SRC/packaging/io.github.guidocauli.morrigan.desktop" >"$desk"
+			"$RIS/io.github.guidocauli.morrigan.desktop" >"$desk"
 		in_prefisso mkdir -p "$PREFIX/share/applications" "$PREFIX/share/icons/hicolor/scalable/apps"
 		in_prefisso install -m 644 "$desk" "$PREFIX/share/applications/io.github.guidocauli.morrigan.desktop"
-		in_prefisso install -m 644 "$SRC/packaging/morrigan.svg" "$PREFIX/share/icons/hicolor/scalable/apps/morrigan.svg"
+		in_prefisso install -m 644 "$RIS/morrigan.svg" "$PREFIX/share/icons/hicolor/scalable/apps/morrigan.svg"
 		rm -f "$desk"
 		if command -v update-desktop-database >/dev/null 2>&1; then
 			in_prefisso update-desktop-database -q "$PREFIX/share/applications" 2>/dev/null || true

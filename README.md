@@ -91,9 +91,56 @@ web. Percorsi: `/v1/perimeters`, `/v1/recipes`, `/v1/runs`, `/v1/scans`
 (`/report`), `/v1/findings`, `/v1/modules`, `/v1/keys` (solo lo stato),
 `/v1/schemas/NOME`, `/v1/export`, `/v1/import`.
 
+## Dipendenze
+
+Morrigan è un programma a sé: la riga di comando è un solo eseguibile senza
+librerie (Go senza cgo), la GUI chiede solo le librerie grafiche del sistema.
+Il resto sono programmi esterni che Morrigan usa se ci sono:
+
+| Programma | Serve a | |
+|---|---|---|
+| nmap | scoperta della LAN, porte, servizi, sistemi operativi | necessario |
+| Npcap (Windows) | scoperta della LAN e SYN scan di nmap | necessario |
+| arp-scan | scoperta della LAN più rapida e completa | consigliato |
+| pkexec / sudo | scan con privilegi (SYN, sistemi operativi) | consigliato |
+| notify-send | notifiche degli scan programmati | facoltativo |
+| journalctl | log di accesso da systemd | facoltativo |
+| dnstwist | domini somiglianti (OSINT) | facoltativo |
+| subfinder | sottodomini da fonti passive (OSINT) | facoltativo |
+| ipa | utenti e host di FreeIPA | facoltativo |
+| dnsadm | zone DNS di DNSDesk | facoltativo |
+| GeoLite2 (mmdb) | geolocalizzazione degli IP senza rete | facoltativo |
+
+`morrigan deps` (o la pagina Sistema → Dipendenze della GUI) mostra cosa c'è,
+cosa manca e il comando per installarlo con il gestore di pacchetti del
+sistema; `morrigan deps --all` include i facoltativi, `--json` per gli script.
+
+Librerie della GUI su Linux, se non si usano i pacchetti .deb/.rpm/Arch:
+
+    Debian/Ubuntu   apt install libgl1 libx11-6 libxcursor1 libxrandr2 libxinerama1 libxi6 libxxf86vm1 libxkbcommon0 libwayland-client0
+    RedHat/Fedora   dnf install mesa-libGL libX11 libXcursor libXrandr libXinerama libXi libXxf86vm libxkbcommon libwayland-client
+    Arch            pacman -S libglvnd libx11 libxcursor libxrandr libxinerama libxi libxxf86vm libxkbcommon wayland
+
 ## Installazione
 
-Linux, FreeBSD, OpenBSD, NetBSD, macOS:
+Dai pacchetti di una release (github.com/guidocauli/morrigan/releases):
+
+    Debian/Ubuntu   apt install ./morrigan_*.deb ./morrigan-gui_*.deb
+    RedHat/Fedora   dnf install ./morrigan-*.rpm      (arp-scan: EPEL su RHEL/Alma/Rocky)
+    Arch            pacman -U morrigan-*.pkg.tar.zst
+    altri sistemi   estrai l'archivio del sistema e lancia l'installatore che contiene
+
+I pacchetti delle distribuzioni portano con sé le dipendenze: `morrigan`
+dipende da nmap e consiglia arp-scan, polkit e libnotify; `morrigan-gui`
+dipende da `morrigan` e dalle librerie grafiche. Negli archivi .tar.gz e .zip
+l'installatore trova i programmi già compilati accanto a sé: installa solo
+le dipendenze per usarli, niente Go né compilatore.
+
+Su macOS i programmi non sono firmati da Apple: al primo avvio aprire
+Morrigan.app con clic destro → Apri (oppure
+`xattr -dr com.apple.quarantine Morrigan.app`).
+
+Dal sorgente, Linux, FreeBSD, OpenBSD, NetBSD, macOS:
 
     ./install.sh                dipendenze, compilazione, installazione in /usr/local
     ./install.sh --user         per questo utente (~/.local), senza privilegi
@@ -106,7 +153,7 @@ pacman, zypper, apk, xbps, pkg, pkg_add, pkgin e Homebrew; installa Go
 ufficiale se quello del sistema è più vecchio di 1.21. Funziona anche fuori
 dal repository (scarica il sorgente). Sui BSD è scritto in sh, non serve bash.
 
-Windows (PowerShell):
+Windows (PowerShell, dal sorgente o dall'archivio .zip della release):
 
     powershell -ExecutionPolicy Bypass -File install.ps1 [-Timer] [-NoGui] [-Uninstall]
 

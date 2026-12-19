@@ -16,6 +16,9 @@
 #   -Yes           non chiede conferme
 #   -DryRun        mostra cosa farebbe
 #   -Lang it|en
+#
+# Dal pacchetto di una release (morrigan.exe accanto a questo script) usa i
+# programmi già compilati: servono solo nmap e Npcap.
 
 [CmdletBinding()]
 param(
@@ -46,6 +49,7 @@ $Testi = @{
         no_winget   = 'Manca winget (App Installer dal Microsoft Store): installa a mano le dipendenze (README) e usa -NoDeps'
         dip_run     = 'Dipendenze per usare Morrigan'
         dip_build   = 'Dipendenze per compilarlo'
+        precompilato = 'Programmi già compilati in {0}: niente Go né compilatore'
         presente    = '{0}: già presente'
         installo    = 'installo {0}'
         npcap       = 'Npcap serve a nmap per la scoperta della LAN e il SYN scan: se non c''è, il suo installatore chiede conferma'
@@ -71,6 +75,7 @@ $Testi = @{
         no_winget   = 'winget is missing (App Installer from the Microsoft Store): install the dependencies by hand (README) and use -NoDeps'
         dip_run     = 'Dependencies to use Morrigan'
         dip_build   = 'Dependencies to build it'
+        precompilato = 'Programs already built in {0}: no Go or compiler needed'
         presente    = '{0}: already present'
         installo    = 'installing {0}'
         npcap       = 'nmap needs Npcap for LAN discovery and SYN scans: if missing, its installer asks for confirmation'
@@ -156,6 +161,10 @@ function Pacchetto([string]$id, [string]$cmd) {
     Esegui winget install --id $id -e --accept-package-agreements --accept-source-agreements --silent
 }
 
+# pacchetto di una release: morrigan.exe accanto allo script, senza sorgente
+$Precompilato = (Test-Path (Join-Path $PSScriptRoot 'morrigan.exe')) -and -not (Test-Path (Join-Path $PSScriptRoot 'go.mod'))
+if ($Precompilato -and -not (Test-Path (Join-Path $PSScriptRoot 'morrigan-gui.exe'))) { $NoGui = $true }
+
 if (-not $NoDeps) {
     if (-not (C-e winget)) { Fine no_winget }
     Conferma
@@ -166,7 +175,7 @@ if (-not $NoDeps) {
         Avviso npcap
         try { Esegui winget install --id Insecure.Npcap -e --accept-package-agreements --accept-source-agreements } catch { Write-Host "  $_" }
     }
-    if (-not $RuntimeOnly) {
+    if (-not $RuntimeOnly -and -not $Precompilato) {
         Passo dip_build
         Pacchetto 'GoLang.Go' 'go'
         Pacchetto 'Git.Git' 'git'
@@ -179,39 +188,48 @@ if ($RuntimeOnly) { Write-Host ''; Ok fatto_run; exit 0 }
 
 # --- sorgente e compilazione ----------------------------------------------------------
 
-if (-not (C-e go) -and -not $DryRun) { Fine no_go }
-if (-not $NoGui -and -not (C-e gcc) -and -not $DryRun) { Fine no_gcc }
-$env:GOTOOLCHAIN = if ($env:GOTOOLCHAIN) { $env:GOTOOLCHAIN } else { 'auto' }
+if ($Precompilato) {
+    Info precompilato $PSScriptRoot
+    $Src = $PSScriptRoot
+    $Out = Join-Path ([IO.Path]::GetTempPath()) ('morrigan-out-' + [guid]::NewGuid())
+    New-Item -ItemType Directory -Force $Out | Out-Null
+    Copy-Item (Join-Path $Src 'morrigan.exe') $Out
+    if (-not $NoGui) { Copy-Item (Join-Path $Src 'morrigan-gui.exe') $Out }
+} else {
+    if (-not (C-e go) -and -not $DryRun) { Fine no_go }
+    if (-not $NoGui -and -not (C-e gcc) -and -not $DryRun) { Fine no_gcc }
+    $env:GOTOOLCHAIN = if ($env:GOTOOLCHAIN) { $env:GOTOOLCHAIN } else { 'auto' }
 
-$Src = $PSScriptRoot
-$mod = Join-Path $Src 'go.mod'
-if (-not ((Test-Path $mod) -and (Select-String -Quiet -Path $mod -Pattern '^module github.com/guidocauli/morrigan'))) {
-    Info clono $Repo
-    $Src = Join-Path ([IO.Path]::GetTempPath()) ('morrigan-' + [guid]::NewGuid())
-    Esegui git clone --depth 1 $Repo $Src
-}
-Info sorgente $Src
-
-$Versione = 'dev'
-try { $v = git -C $Src describe --tags --always 2>$null; if ($LASTEXITCODE -eq 0 -and $v) { $Versione = $v.Trim() } } catch {}
-$Out = Join-Path ([IO.Path]::GetTempPath()) ('morrigan-out-' + [guid]::NewGuid())
-New-Item -ItemType Directory -Force $Out | Out-Null
-$Ldf = "-s -w -X main.version=$Versione"
-
-Push-Location $Src
-try {
-    Passo compilo 'morrigan' $Versione
-    $env:CGO_ENABLED = '0'
-    Esegui go build -trimpath -ldflags $Ldf -o (Join-Path $Out 'morrigan.exe') ./cmd/morrigan
-    if (-not $NoGui) {
-        Passo compilo 'morrigan-gui' $Versione
-        $env:CGO_ENABLED = '1'
-        # programma grafico: niente console
-        Esegui go build -trimpath -ldflags "$Ldf -H windowsgui" -o (Join-Path $Out 'morrigan-gui.exe') ./cmd/morrigan-gui
+    $Src = $PSScriptRoot
+    $mod = Join-Path $Src 'go.mod'
+    if (-not ((Test-Path $mod) -and (Select-String -Quiet -Path $mod -Pattern '^module github.com/guidocauli/morrigan'))) {
+        Info clono $Repo
+        $Src = Join-Path ([IO.Path]::GetTempPath()) ('morrigan-' + [guid]::NewGuid())
+        Esegui git clone --depth 1 $Repo $Src
     }
-} finally {
-    Pop-Location
-    Remove-Item Env:CGO_ENABLED -ErrorAction SilentlyContinue
+    Info sorgente $Src
+
+    $Versione = 'dev'
+    try { $v = git -C $Src describe --tags --always 2>$null; if ($LASTEXITCODE -eq 0 -and $v) { $Versione = $v.Trim() } } catch {}
+    $Out = Join-Path ([IO.Path]::GetTempPath()) ('morrigan-out-' + [guid]::NewGuid())
+    New-Item -ItemType Directory -Force $Out | Out-Null
+    $Ldf = "-s -w -X main.version=$Versione"
+
+    Push-Location $Src
+    try {
+        Passo compilo 'morrigan' $Versione
+        $env:CGO_ENABLED = '0'
+        Esegui go build -trimpath -ldflags $Ldf -o (Join-Path $Out 'morrigan.exe') ./cmd/morrigan
+        if (-not $NoGui) {
+            Passo compilo 'morrigan-gui' $Versione
+            $env:CGO_ENABLED = '1'
+            # programma grafico: niente console
+            Esegui go build -trimpath -ldflags "$Ldf -H windowsgui" -o (Join-Path $Out 'morrigan-gui.exe') ./cmd/morrigan-gui
+        }
+    } finally {
+        Pop-Location
+        Remove-Item Env:CGO_ENABLED -ErrorAction SilentlyContinue
+    }
 }
 
 # --- installazione ---------------------------------------------------------------------

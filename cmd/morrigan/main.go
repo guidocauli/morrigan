@@ -15,7 +15,9 @@ import (
 	"os/exec"
 	"path/filepath"
 	"runtime"
+	"strings"
 
+	"github.com/guidocauli/morrigan/internal/deps"
 	"github.com/guidocauli/morrigan/internal/i18n"
 	"github.com/guidocauli/morrigan/internal/osint"
 	"github.com/guidocauli/morrigan/internal/paths"
@@ -84,6 +86,8 @@ func run(dir string, args []string) error {
 			return printJSON(map[string]string{"config": dir, "data": paths.DataDir(), "cache": paths.CacheDir(), "reports": cartellaReport()})
 		case "gui":
 			return avviaGUI(args[1:])
+		case "deps", "doctor":
+			return cmdDeps(args[1:])
 		case "timer":
 			return cmdTimer(args[1:])
 		}
@@ -155,3 +159,53 @@ func cmdTimer(args []string) error {
 
 // printJSONRiga: un oggetto JSON su una riga (eventi di --follow).
 func printJSONRiga(v any) error { return json.NewEncoder(os.Stdout).Encode(v) }
+
+// cmdDeps: le dipendenze su questo sistema, con i comandi per installare
+// quelle che mancano (--all: anche le facoltative)
+func cmdDeps(args []string) error {
+	l := deps.Controlla()
+	if jsonOut {
+		return printJSON(map[string]any{"manager": deps.Gestore(), "dependencies": l})
+	}
+	fmt.Println(i18n.Sprintf("Morrigan %s — Guido Cauli <guido.cauli@gmail.com>", version))
+	g := deps.Gestore()
+	if g == "" {
+		g = "—"
+	}
+	fmt.Println(i18n.T("ui.deps_gestore", runtime.GOOS+"/"+runtime.GOARCH, g))
+	ruolo := ""
+	for _, d := range l {
+		if d.Ruolo != ruolo {
+			ruolo = d.Ruolo
+			fmt.Println("\n" + strings.ToUpper(i18n.T("ui.deps_r_"+ruolo)))
+		}
+		segno := "✗"
+		if d.Presente {
+			segno = "✓"
+		}
+		fmt.Printf("  %s %-26s %s\n", segno, d.Nome, i18n.T("ui."+d.Funzione))
+		if d.Presente {
+			fmt.Printf("    %s\n", d.Percorso)
+		} else {
+			if d.Comando != "" {
+				fmt.Printf("    %s\n", d.Comando)
+			}
+			if d.Nota != "" {
+				fmt.Printf("    %s\n", i18n.T("ui."+d.Nota))
+			}
+		}
+	}
+	finoA := deps.Consigliata
+	if len(args) > 0 && args[0] == "--all" {
+		finoA = deps.Facoltativa
+	}
+	if c := deps.Mancanti(l, finoA); len(c) > 0 {
+		fmt.Println("\n" + i18n.T("ui.deps_comandi"))
+		for _, x := range c {
+			fmt.Println("  " + x)
+		}
+	} else {
+		fmt.Println("\n" + i18n.T("ui.deps_tutto"))
+	}
+	return nil
+}
