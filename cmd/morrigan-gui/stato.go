@@ -20,6 +20,7 @@ import (
 	"fyne.io/fyne/v2"
 
 	"github.com/guidocauli/morrigan/internal/audit"
+	"github.com/guidocauli/morrigan/internal/engage"
 	"github.com/guidocauli/morrigan/internal/i18n"
 	"github.com/guidocauli/morrigan/internal/inventory"
 	"github.com/guidocauli/morrigan/internal/osint"
@@ -68,6 +69,11 @@ type stato struct {
 	// Mappa IP: l'origine chiesta da un'altra pagina (-1: nessuna)
 	GeoOrigine int
 
+	// incarichi: tutti, l'attivo e quello mostrato nella pagina
+	Incarichi      []*engage.Engagement
+	IncaricoAttivo string
+	IncaricoScelto string
+
 	mu        sync.Mutex
 	ascolto   map[string][]func()
 	vaiPagina func(string)
@@ -100,6 +106,7 @@ const (
 	tCVE       = "cve"
 	tOSINT     = "osint" // perimetri, recipe, chiavi, fonti degli accessi
 	tGeo       = "geo"   // richiesta di mostrare uno scan sulla Mappa IP
+	tIncarichi = "incarichi"
 )
 
 func (s *stato) ascolta(argomento string, f func()) {
@@ -137,6 +144,22 @@ func (s *stato) caricaBase() {
 	s.caricaStorico()
 	s.caricaNoti()
 	s.caricaProgrammati()
+	s.caricaIncarichi()
+}
+
+// caricaIncarichi rilegge incarichi e incarico attivo (rilievi e registro
+// li rilegge la pagina quando cambiano).
+func (s *stato) caricaIncarichi() {
+	go func() {
+		l, att := engage.List(), engage.Active()
+		nelThread(func() {
+			s.Incarichi, s.IncaricoAttivo = l, att
+			if s.IncaricoScelto == "" {
+				s.IncaricoScelto = att
+			}
+			s.avvisa(tIncarichi)
+		})
+	}()
 }
 
 func (s *stato) caricaStorico() {
@@ -271,6 +294,8 @@ func (s *stato) fine(scan *audit.Scan, err error) {
 	}
 	s.avvisa(tLavoro, tRisultati)
 	s.caricaStorico()
+	// uno scan fatto con l'incarico attivo ne cambia registro e rilievi
+	s.caricaIncarichi()
 }
 
 func (s *stato) ferma() {

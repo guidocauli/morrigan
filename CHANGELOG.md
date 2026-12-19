@@ -2,6 +2,18 @@
 
 ## In sviluppo
 
+### Incarichi, registro delle azioni, rilievi
+- Incarichi: perimetro autorizzato (indirizzi, reti, intervalli, nomi,
+  domini, esclusioni), autorizzazione, periodo, regole di ingaggio. Pagina
+  Incarichi e comandi `morrigan engagement` e `morrigan finding(s)`.
+- Con un incarico attivo gli scan fuori perimetro o fuori periodo vengono
+  fermati; scan e rifiuti vanno nel registro delle azioni, con la catena di
+  impronte SHA-256 verificabile.
+- Rilievi con ciclo di vita (nuovo, confermato, in correzione, risolto,
+  verificato, rischio accettato, falso positivo, riaperto), prove, storia,
+  responsabile e scadenza; quelli degli scan si correlano fra uno scan e
+  l'altro e si verificano da soli quando spariscono.
+
 ### Installazione e dipendenze
 - `morrigan deps` e pagina Sistema → Dipendenze: cosa serve, cosa c'è, cosa
   manca, con il comando di installazione per il gestore di pacchetti del

@@ -36,6 +36,30 @@ type Options struct {
 	Since time.Time
 }
 
+// Incarico: il controllo e la registrazione degli scan fatti dentro un
+// incarico (li installa il package engage). ControllaIncarico riceve il tipo
+// e i bersagli veri (nil per gli scan che non toccano la rete altrui) e dà
+// l'incarico attivo, o l'errore che ferma lo scan; RegistraIncarico riceve
+// lo scan salvato.
+var (
+	ControllaIncarico func(kind string, targets []string) (string, error)
+	RegistraIncarico  func(s *Scan) error
+)
+
+func controllaIncarico(kind string, targets []string) (string, error) {
+	if ControllaIncarico == nil {
+		return "", nil
+	}
+	return ControllaIncarico(kind, targets)
+}
+
+func registraIncarico(s *Scan) error {
+	if RegistraIncarico == nil || s.Engagement == "" {
+		return nil
+	}
+	return RegistraIncarico(s)
+}
+
 // Run esegue lo scan e lo salva nello storico (anche se fallisce, tranne
 // quando è annullato o l'autorizzazione è negata).
 func Run(ctx context.Context, o Options) (*Scan, error) {
@@ -53,6 +77,9 @@ func Run(ctx context.Context, o Options) (*Scan, error) {
 			}
 		}
 		s.Profile, s.Ports = "", ""
+		if s.Engagement, err = controllaIncarico(o.Kind, []string{s.Target}); err != nil {
+			return nil, err
+		}
 		s.Devices, err = scanARP(ctx, s.Target, o.Privileged, s)
 		if err == nil {
 			nameDevices(s.Devices, Known(o.Dir), inv)
@@ -80,6 +107,9 @@ func Run(ctx context.Context, o Options) (*Scan, error) {
 					}
 				}
 			}
+			if s.Engagement, err = controllaIncarico(o.Kind, reali); err != nil {
+				return nil, err
+			}
 			s.Hosts, err = scanPorts(ctx, reali, s.Profile, s.Ports, o.Privileged, o.Progress, s)
 			if err == nil {
 				nameHosts(s.Hosts, inv)
@@ -103,6 +133,9 @@ func Run(ctx context.Context, o Options) (*Scan, error) {
 		}
 	case KindLocal:
 		s.Target, s.Profile, s.Ports = machine, "", ""
+		if s.Engagement, err = controllaIncarico(o.Kind, nil); err != nil {
+			return nil, err
+		}
 		s.Findings, s.Sockets, s.Suid, err = auditLocal(ctx, o.Privileged, s)
 		if err == nil {
 			// i pacchetti dei programmi in ascolto e i loro CVE
@@ -122,6 +155,9 @@ func Run(ctx context.Context, o Options) (*Scan, error) {
 		}
 	case KindExternal, KindAccess:
 		s.Profile, s.Ports = "", ""
+		if s.Engagement, err = controllaIncarico(o.Kind, nil); err != nil {
+			return nil, err
+		}
 		f := EseguiEsterno
 		if o.Kind == KindAccess {
 			f = EseguiAccessi
@@ -142,6 +178,9 @@ func Run(ctx context.Context, o Options) (*Scan, error) {
 	}
 	if e := Save(s); e != nil {
 		return s, e
+	}
+	if e := registraIncarico(s); e != nil && err == nil {
+		err = e
 	}
 	if err != nil {
 		return s, err
@@ -230,5 +269,5 @@ func RefreshCVE(ctx context.Context, id string, o CVEOptions) (*Scan, error) {
 	if err := Save(s); err != nil {
 		return s, err
 	}
-	return s, nil
+	return s, registraIncarico(s)
 }

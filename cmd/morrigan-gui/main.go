@@ -23,6 +23,7 @@ import (
 	"fyne.io/fyne/v2/widget"
 
 	"github.com/guidocauli/morrigan/internal/audit"
+	"github.com/guidocauli/morrigan/internal/engage"
 	"github.com/guidocauli/morrigan/internal/i18n"
 	"github.com/guidocauli/morrigan/internal/osint"
 	"github.com/guidocauli/morrigan/internal/paths"
@@ -107,10 +108,12 @@ func preparaLingua(lingua string) {
 	}
 	i18n.Set(lingua, paths.ConfigDir()+string(os.PathSeparator)+"lang")
 	paths.ImportFromCoreWM()
+	engage.Install()
 }
 
 func finestra(azione, bersaglio string) fyne.CanvasObject {
 	sezioni := []*sezione{
+		{id: "engagement", chiave: "mr_sez_incarichi", crea: paginaIncarichi, gruppo: "mr_gruppo_lavoro"},
 		{id: audit.KindARP, chiave: "mr_sez_rete", crea: paginaRete, gruppo: "mr_gruppo_rete"},
 		{id: audit.KindPorts, chiave: "mr_sez_porte", crea: paginaPorte, gruppo: "mr_gruppo_rete"},
 		{id: "cve", chiave: "mr_sez_cve", crea: paginaCVE, gruppo: "mr_gruppo_rete"},
@@ -152,7 +155,25 @@ func finestra(azione, bersaglio string) fyne.CanvasObject {
 	titolo.TextSize = 22
 	titolo.TextStyle.Bold = true
 	sotto := paragrafo(T("mr_sottotitolo"), "placeholder")
-	menu := container.NewVBox(container.NewPadded(titolo), sotto, widget.NewSeparator())
+	// l'incarico attivo: gli scan vengono controllati e registrati
+	incarico := pulsanteLieve("", func() { vai("engagement") })
+	incarico.Alignment = widget.ButtonAlignLeading
+	incarico.Hide()
+	st.ascolta(tIncarichi, func() {
+		nome := ""
+		for _, e := range st.Incarichi {
+			if e.ID == st.IncaricoAttivo {
+				nome = e.Name
+			}
+		}
+		if nome == "" {
+			incarico.Hide()
+			return
+		}
+		incarico.SetText("● " + nome)
+		incarico.Show()
+	})
+	menu := container.NewVBox(container.NewPadded(titolo), sotto, incarico, widget.NewSeparator())
 	gruppo := ""
 	for _, s := range sezioni {
 		s := s

@@ -200,6 +200,8 @@ type Scan struct {
 	// Analyzed: le porte hanno le note dell'analisi (scan fatti prima
 	// dell'analisi non le hanno: nel confronto non danno note "nuove")
 	Analyzed bool `json:"analyzed,omitempty"`
+	// Engagement: l'incarico attivo quando è stato fatto lo scan
+	Engagement string `json:"engagement,omitempty"`
 }
 
 // Summary è la riga dello storico.
@@ -228,12 +230,14 @@ type Summary struct {
 	// OSINT: nomi trovati (superficie esterna), eventi letti (accessi)
 	Names  int `json:"names,omitempty"`
 	Events int `json:"events,omitempty"`
+	// l'incarico dello scan
+	Engagement string `json:"engagement,omitempty"`
 }
 
 // Summarize riassume uno scan.
 func (s *Scan) Summarize() Summary {
 	r := Summary{ID: s.ID, Kind: s.Kind, Target: s.Target, Profile: s.Profile, Privileged: s.Privileged, Scheduled: s.Scheduled,
-		Started: s.Started, Seconds: s.Finished.Sub(s.Started).Seconds(), Error: s.Error, Devices: len(s.Devices)}
+		Started: s.Started, Seconds: s.Finished.Sub(s.Started).Seconds(), Error: s.Error, Devices: len(s.Devices), Engagement: s.Engagement}
 	for _, h := range s.Hosts {
 		if h.Status == "up" {
 			r.Hosts++

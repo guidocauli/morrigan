@@ -18,6 +18,7 @@ import (
 	"strings"
 
 	"github.com/guidocauli/morrigan/internal/deps"
+	"github.com/guidocauli/morrigan/internal/engage"
 	"github.com/guidocauli/morrigan/internal/i18n"
 	"github.com/guidocauli/morrigan/internal/osint"
 	"github.com/guidocauli/morrigan/internal/paths"
@@ -62,6 +63,7 @@ fatto:
 	dir := paths.ConfigDir()
 	i18n.Set(lingua, filepath.Join(dir, "lang"))
 	paths.ImportFromCoreWM()
+	engage.Install()
 	if err := run(dir, args); err != nil {
 		fmt.Fprintln(os.Stderr, "morrigan: "+err.Error())
 		os.Exit(1)
@@ -96,6 +98,10 @@ func run(dir string, args []string) error {
 			return cmdGeo(dir, args)
 		case "logs":
 			return cmdLogs(args)
+		case "engagement", "eng":
+			return cmdIncarichi(args)
+		case "findings", "finding":
+			return cmdRilievi(args)
 		}
 		if comandiOSINT[args[0]] {
 			return cmdOSINT(dir, args)

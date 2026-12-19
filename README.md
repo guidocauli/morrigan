@@ -207,11 +207,43 @@ Windows e macOS.
     modules [PERIMETRO] | keys | key set FONTE CHIAVE | key remove FONTE
     export FILE [--perimeter P] [--recipe R] | import FILE [--yes] | schemas CARTELLA
     serve [--socket PERCORSO] [--tcp INDIRIZZO --cert FILE --key FILE] [--web]
+    engagement [list] | new NOME --scope R[,R] [--exclude R] [--kind audit|blue|red|purple]
+               [--client C] [--auth RIF] [--by CHI] [--from DATA] [--to DATA] [--rules T] [--use]
+    engagement edit ID … | show|log|verify [ID] | use ID | leave | close|reopen ID
+    engagement check BERSAGLIO [ID] | note TESTO
+    findings [--status STATO|open] [--engagement ID]
+    finding show ID | set ID [--status S] [--severity S] [--owner O] [--due DATA] [--note N] [--evidence T]
+    finding add --title T [--severity S] [--asset A] | finding import SCAN
+    deps [--all]                dipendenze: cosa c'è, cosa manca, come installarlo
     gui                         l'interfaccia grafica
     version
 
 Le chiavi API si possono dare anche con le variabili `MORRIGAN_KEY_CENSYS`,
 `MORRIGAN_KEY_HIBP` e `MORRIGAN_KEY_CERTSPOTTER`.
+
+## Incarichi
+
+Un incarico è il lavoro autorizzato: nome, tipo (verifica, blue, red,
+purple), committente, estremi dell'autorizzazione, periodo e perimetro
+(indirizzi, reti, intervalli, nomi e domini, con le esclusioni). Con un
+incarico attivo:
+
+- gli scan con bersagli fuori dal perimetro, o fuori dal periodo, vengono
+  fermati prima di partire e il rifiuto resta nel registro; un bersaglio che
+  tocca un indirizzo escluso viene rifiutato intero;
+- ogni azione (scan, rifiuti, rilievi, cambi di stato, note, perimetro) va
+  nel registro delle azioni, in sola aggiunta, con una catena di impronte
+  SHA-256: `morrigan engagement verify` trova una riga tolta, cambiata o
+  spostata;
+- i rilievi degli scan (audit locale, analisi delle porte, CVE, superficie
+  esterna) entrano nell'elenco dell'incarico: lo stesso problema visto in
+  più scan resta un rilievo solo, con le prove di ciascuno. Il ciclo di vita
+  è nuovo → confermato → in correzione → risolto → verificato, oppure rischio
+  accettato o falso positivo; un rilievo risolto che uno scan non trova più
+  diventa verificato, uno che riappare viene riaperto.
+
+I dati stanno nella cartella dei dati, in `engagements/ID/`
+(`engagement.json`, `log.jsonl`, `findings.json`).
 
 ## Cartelle
 
