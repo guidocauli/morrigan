@@ -23,6 +23,7 @@ import (
 	"fyne.io/fyne/v2/widget"
 
 	"github.com/guidocauli/morrigan/internal/audit"
+	"github.com/guidocauli/morrigan/internal/blue"
 	"github.com/guidocauli/morrigan/internal/engage"
 	"github.com/guidocauli/morrigan/internal/i18n"
 	"github.com/guidocauli/morrigan/internal/osint"
@@ -70,6 +71,10 @@ func main() {
 			if i+1 < len(args) {
 				id = args[i+1]
 			}
+			engage.Install()
+			blue.Install()
+			// le liste degli indicatori scadute, prima degli scan
+			_, _ = blue.UpdateFeeds(context.Background(), false)
 			if _, err := audit.RunScheduled(context.Background(), paths.ConfigDir(), id); err != nil {
 				fmt.Fprintln(os.Stderr, "morrigan-gui: "+err.Error())
 				os.Exit(1)
@@ -109,11 +114,13 @@ func preparaLingua(lingua string) {
 	i18n.Set(lingua, paths.ConfigDir()+string(os.PathSeparator)+"lang")
 	paths.ImportFromCoreWM()
 	engage.Install()
+	blue.Install()
 }
 
 func finestra(azione, bersaglio string) fyne.CanvasObject {
 	sezioni := []*sezione{
 		{id: "engagement", chiave: "mr_sez_incarichi", crea: paginaIncarichi, gruppo: "mr_gruppo_lavoro"},
+		{id: "defense", chiave: "mr_sez_difesa", crea: paginaDifesa, gruppo: "mr_gruppo_lavoro"},
 		{id: audit.KindARP, chiave: "mr_sez_rete", crea: paginaRete, gruppo: "mr_gruppo_rete"},
 		{id: audit.KindPorts, chiave: "mr_sez_porte", crea: paginaPorte, gruppo: "mr_gruppo_rete"},
 		{id: "cve", chiave: "mr_sez_cve", crea: paginaCVE, gruppo: "mr_gruppo_rete"},

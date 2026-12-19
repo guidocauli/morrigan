@@ -18,12 +18,13 @@ import (
 	"syscall"
 
 	"github.com/guidocauli/morrigan/internal/audit"
+	"github.com/guidocauli/morrigan/internal/blue"
 	"github.com/guidocauli/morrigan/internal/i18n"
 	"github.com/guidocauli/morrigan/internal/osint"
 	"github.com/guidocauli/morrigan/internal/paths"
 )
 
-const auditForm = "networks|tools | deps [--all] | " + usoIncarichi + " | " + usoRilievi + " | arp [NETWORK] | scan TARGET... [--profile discovery|quick|full|footprint|vuln] [--ports P] [--no-cve] | local | [--priv] [--follow] | cve ID [--refresh] [--follow] | cve-key [KEY|--remove] | history | show ID | delete ID | report ID [--html|--json-report] [-o FILE] | known [MAC NAME|--remove MAC] | schedules | schedule-add KIND TARGET --every MIN [--profile P] [--ports P] [--no-notify] | schedule-set ID enabled|notify true|false | schedule-del ID | run-scheduled [ID] | timer [status|install|remove]"
+const auditForm = "networks|tools | deps [--all] | " + usoIncarichi + " | " + usoRilievi + " | " + usoDifesa + " | arp [NETWORK] | scan TARGET... [--profile discovery|quick|full|footprint|vuln] [--ports P] [--no-cve] | local | [--priv] [--follow] | cve ID [--refresh] [--follow] | cve-key [KEY|--remove] | history | show ID | delete ID | report ID [--html|--json-report] [-o FILE] | known [MAC NAME|--remove MAC] | schedules | schedule-add KIND TARGET --every MIN [--profile P] [--ports P] [--no-notify] | schedule-set ID enabled|notify true|false | schedule-del ID | run-scheduled [ID] | timer [status|install|remove]"
 
 func cmdAudit(dir string, args []string) error {
 	if len(args) > 0 {
@@ -228,6 +229,8 @@ func cmdAudit(dir string, args []string) error {
 		if len(resto) > 0 {
 			id = resto[0]
 		}
+		// le liste degli indicatori scadute, prima degli scan
+		_, _ = blue.UpdateFeeds(ctx, false)
 		n, err := audit.RunScheduled(ctx, dir, id)
 		if err != nil {
 			return err

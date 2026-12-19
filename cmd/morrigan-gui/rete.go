@@ -104,9 +104,11 @@ func paginaRete() fyne.CanvasObject {
 		nuovaTessera(T("mr_rete_t_sconosciuti")), nuovaTessera(T("mr_rete_t_noti")), nuovaTessera(T("mr_rete_t_casuali")), nuovaTessera(T("mr_rete_t_spariti"))
 	produttori := container.NewVBox()
 	cambi := container.NewVBox()
+	difesa := container.NewVBox()
 	tabs := schede(
 		container.NewTabItem(T("mr_rete_scheda_dispositivi"), container.NewBorder(testa, nil, nil, nil, lista)),
 		container.NewTabItem(T("mr_rete_scheda_cambi"), scorri(cambi)),
+		container.NewTabItem(T("mr_scheda_difesa"), scorri(difesa)),
 		container.NewTabItem(T("mr_rete_scheda_produttori"), scorri(produttori)),
 	)
 	risultati := container.NewBorder(filaTessere(tDisp, tNuovi, tSconosc, tConosc, tCas, tSpariti), nil, nil, nil, tabs)
@@ -145,6 +147,8 @@ func paginaRete() fyne.CanvasObject {
 			return
 		}
 		dev = s.Devices
+		difesa.Objects = costruisciDifesa(s)
+		difesa.Refresh()
 		nuovi = map[string]bool{}
 		t := T("mr_ultimo", quando(s.Started), s.Target) + " · " + T("mr_n_dispositivi", len(s.Devices))
 		if !s.Privileged {

@@ -978,6 +978,13 @@ func chi(ev audit.AccessEvent) string {
 	return ev.User + "@" + h
 }
 
+// Soglie del password spraying (utenti diversi da un indirizzo) e
+// dell'attacco distribuito (indirizzi diversi su un utente).
+var (
+	SprayUtenti   = 10
+	DistribuitoIP = 10
+)
+
 // ValutaAccessi: le regole sugli eventi (ordinati per tempo).
 func ValutaAccessi(c *ConfigAccessi, eventi []audit.AccessEvent, base *Base, ril func(check, sev, subject string, args ...string)) {
 	if base == nil {
@@ -993,6 +1000,12 @@ func ValutaAccessi(c *ConfigAccessi, eventi []audit.AccessEvent, base *Base, ril
 		paese                string
 	}
 	ips := map[string]*perIP{}
+	// tentativi falliti per utente, da quanti indirizzi
+	type perUtente struct {
+		falliti int
+		ips     map[string]bool
+	}
+	utenti := map[string]*perUtente{}
 	// ultimo accesso riuscito (con posizione) per utente
 	ultimo := map[string]audit.AccessEvent{}
 	nuovi := &Base{Paesi: map[string]map[string]bool{}, Ore: map[string]map[int]bool{}}
@@ -1012,6 +1025,17 @@ func ValutaAccessi(c *ConfigAccessi, eventi []audit.AccessEvent, base *Base, ril
 			}
 			if ev.User != "" && len(x.utenti) < 50 {
 				x.utenti[ev.User] = true
+			}
+			if ev.User != "" {
+				u := utenti[ev.User]
+				if u == nil {
+					u = &perUtente{ips: map[string]bool{}}
+					utenti[ev.User] = u
+				}
+				u.falliti++
+				if len(u.ips) < 500 {
+					u.ips[ev.IP] = true
+				}
 			}
 			continue
 		}
@@ -1055,6 +1079,22 @@ func ValutaAccessi(c *ConfigAccessi, eventi []audit.AccessEvent, base *Base, ril
 			ultimo[ev.User] = ev
 		}
 		nuovi.Aggiungi(ev)
+	}
+	// password spraying: da un indirizzo, pochi tentativi su molti utenti
+	for ip, x := range ips {
+		if n := len(x.utenti); n >= SprayUtenti && x.falliti <= 3*n {
+			sev := audit.Warning
+			if n >= 3*SprayUtenti {
+				sev = audit.Critical
+			}
+			ril("a_spray", sev, ip, ip, strconv.Itoa(n), strconv.Itoa(x.falliti))
+		}
+	}
+	// attacco distribuito: un utente provato da molti indirizzi
+	for u, x := range utenti {
+		if len(x.ips) >= DistribuitoIP {
+			ril("a_distributed", audit.Warning, u, u, strconv.Itoa(len(x.ips)), strconv.Itoa(x.falliti))
+		}
 	}
 	// raffiche di tentativi
 	for ip, x := range ips {

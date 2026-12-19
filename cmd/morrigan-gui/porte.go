@@ -96,10 +96,12 @@ func paginaPorte() fyne.CanvasObject {
 	servizi, cambi, stat := container.NewVBox(), container.NewVBox(), container.NewVBox()
 	tHost, tAperte, tServ, tCVE, tGravi, tNuove := nuovaTessera(T("mr_porte_t_host")), nuovaTessera(T("mr_porte_t_aperte")), nuovaTessera(T("mr_porte_t_servizi")),
 		nuovaTessera(T("mr_est_t_cve")), nuovaTessera(T("mr_porte_t_gravi")), nuovaTessera(T("mr_porte_t_nuove"))
+	difesa := container.NewVBox()
 	tabs := schede(
 		container.NewTabItem(T("mr_porte_scheda_host"), scorriHost),
 		container.NewTabItem(T("mr_porte_scheda_servizi"), scorri(servizi)),
 		container.NewTabItem(T("mr_rete_scheda_cambi"), scorri(cambi)),
+		container.NewTabItem(T("mr_scheda_difesa"), scorri(difesa)),
 		container.NewTabItem(T("mr_log_statistiche"), scorri(stat)),
 	)
 	scorri := container.NewBorder(filaTessere(tHost, tAperte, tServ, tCVE, tGravi, tNuove), nil, nil, nil, tabs)
@@ -142,6 +144,8 @@ func paginaPorte() fyne.CanvasObject {
 			ultimo = ""
 			return
 		}
+		difesa.Objects = costruisciDifesa(s)
+		difesa.Refresh()
 		prof := s.Profile
 		if prof == "" {
 			prof = audit.ProfileQuick

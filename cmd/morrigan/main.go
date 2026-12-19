@@ -17,6 +17,7 @@ import (
 	"runtime"
 	"strings"
 
+	"github.com/guidocauli/morrigan/internal/blue"
 	"github.com/guidocauli/morrigan/internal/deps"
 	"github.com/guidocauli/morrigan/internal/engage"
 	"github.com/guidocauli/morrigan/internal/i18n"
@@ -64,6 +65,7 @@ fatto:
 	i18n.Set(lingua, filepath.Join(dir, "lang"))
 	paths.ImportFromCoreWM()
 	engage.Install()
+	blue.Install()
 	if err := run(dir, args); err != nil {
 		fmt.Fprintln(os.Stderr, "morrigan: "+err.Error())
 		os.Exit(1)
@@ -102,6 +104,12 @@ func run(dir string, args []string) error {
 			return cmdIncarichi(args)
 		case "findings", "finding":
 			return cmdRilievi(args)
+		case "baseline":
+			return cmdBaseline(args)
+		case "ioc":
+			return cmdIOC(args)
+		case "alerts":
+			return cmdAlerts(args)
 		}
 		if comandiOSINT[args[0]] {
 			return cmdOSINT(dir, args)

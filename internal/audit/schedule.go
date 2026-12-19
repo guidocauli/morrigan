@@ -198,12 +198,24 @@ func RunScheduled(ctx context.Context, dir, only string) (int, error) {
 // sconosciuti comparsi, porte aperte, problemi nuovi, nomi e domini simili
 // nuovi, violazioni nuove).
 func NotifyChanges(s *Scan) {
-	c := s.Changes
-	if c.Empty() {
+	righe, critica := ChangeLines(s)
+	if len(righe) == 0 {
 		return
 	}
-	var righe []string
-	critica := false
+	if len(righe) > 6 {
+		righe = append(righe[:6], i18n.T("ui.mr_notif_altri", len(righe)-6))
+	}
+	titolo := i18n.T("ui.mr_notif_titolo", KindName(s.Kind), s.Target)
+	notifica(titolo, strings.Join(righe, "\n"), critica)
+}
+
+// ChangeLines: i cambiamenti che contano, una riga ciascuno, e se ce n'è
+// uno critico (dispositivi sconosciuti comparsi compresi).
+func ChangeLines(s *Scan) (righe []string, critica bool) {
+	c := s.Changes
+	if c.Empty() {
+		return nil, false
+	}
 	for _, d := range c.NewDevices {
 		if d.Known {
 			continue
@@ -251,14 +263,10 @@ func NotifyChanges(s *Scan) {
 		critica = critica || n.Note.Severity == Critical
 		righe = append(righe, n.Host+" · "+FindingText(n.Note))
 	}
-	if len(righe) == 0 {
-		return
+	for _, d := range c.NewDevices {
+		critica = critica || !d.Known
 	}
-	if len(righe) > 6 {
-		righe = append(righe[:6], i18n.T("ui.mr_notif_altri", len(righe)-6))
-	}
-	titolo := i18n.T("ui.mr_notif_titolo", KindName(s.Kind), s.Target)
-	notifica(titolo, strings.Join(righe, "\n"), critica || len(c.NewDevices) > 0)
+	return righe, critica
 }
 
 // KindName: il nome del tipo di scan nella lingua attiva.

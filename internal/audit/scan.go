@@ -46,6 +46,36 @@ var (
 	RegistraIncarico  func(s *Scan) error
 )
 
+// Analizzatori: le analisi che aggiungono rilievi a uno scan riuscito prima
+// che si salvi (linea di base, indicatori di compromissione: package blue).
+// DopoScan: chi riceve lo scan salvato (avvisi), dopo l'incarico.
+var (
+	Analizzatori []func(s *Scan)
+	DopoScan     []func(s *Scan) error
+)
+
+func analizza(s *Scan) {
+	if s.Error != "" {
+		return
+	}
+	for _, f := range Analizzatori {
+		f(s)
+	}
+}
+
+func dopoScan(s *Scan) error {
+	var primo error
+	if e := registraIncarico(s); e != nil {
+		primo = e
+	}
+	for _, f := range DopoScan {
+		if e := f(s); e != nil && primo == nil {
+			primo = e
+		}
+	}
+	return primo
+}
+
 func controllaIncarico(kind string, targets []string) (string, error) {
 	if ControllaIncarico == nil {
 		return "", nil
@@ -176,10 +206,11 @@ func Run(ctx context.Context, o Options) (*Scan, error) {
 		}
 		s.Error = err.Error()
 	}
+	analizza(s)
 	if e := Save(s); e != nil {
 		return s, e
 	}
-	if e := registraIncarico(s); e != nil && err == nil {
+	if e := dopoScan(s); e != nil && err == nil {
 		err = e
 	}
 	if err != nil {
@@ -269,5 +300,5 @@ func RefreshCVE(ctx context.Context, id string, o CVEOptions) (*Scan, error) {
 	if err := Save(s); err != nil {
 		return s, err
 	}
-	return s, registraIncarico(s)
+	return s, dopoScan(s)
 }

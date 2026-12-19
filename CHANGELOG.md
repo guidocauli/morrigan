@@ -2,6 +2,19 @@
 
 ## In sviluppo
 
+### Difesa
+- Linee di base: uno scan approvato come stato atteso; deviazioni (dispositivi,
+  host, porte, servizi cambiati, socket in ascolto, file SUID, nomi e porte
+  esposte) come rilievi. `morrigan baseline`, pagina Difesa.
+- Indicatori di compromissione: lista propria e liste pubbliche (abuse.ch,
+  Spamhaus DROP, blocklist.de), cercati in LAN, port scan, accessi e
+  superficie esterna. `morrigan ioc`.
+- Accessi: password spraying e attacchi distribuiti su un utente.
+- Avvisi per posta (SMTP, STARTTLS o TLS) e webhook (JSON, Slack/Mattermost,
+  Teams). `morrigan alerts`.
+- Rete e Porte: scheda Difesa; il report di uno scan mostra anche i suoi
+  rilievi di difesa.
+
 ### Report degli incarichi
 - Report tecnico o di sintesi per la direzione: autorizzazione, perimetro,
   scan eseguiti e fermati, rilievi per gravità e stato, priorità, rilievi con

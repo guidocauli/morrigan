@@ -216,12 +216,40 @@ Windows e macOS.
     findings [--status STATO|open] [--engagement ID]
     finding show ID | set ID [--status S] [--severity S] [--owner O] [--due DATA] [--note N] [--evidence T]
     finding add --title T [--severity S] [--asset A] | finding import SCAN
+    baseline [list] | set SCAN [--note N] | remove CHIAVE|SCAN | diff SCAN
+    ioc [list] | add VALORE… [--note N] | remove VALORE | import FILE | check VALORE…
+        | update [--force] | feeds | feed enable|disable|remove NOME | feed add NOME URL
+    alerts [show] | save FILE | test
     deps [--all]                dipendenze: cosa c'è, cosa manca, come installarlo
     gui                         l'interfaccia grafica
     version
 
 Le chiavi API si possono dare anche con le variabili `MORRIGAN_KEY_CENSYS`,
 `MORRIGAN_KEY_HIBP` e `MORRIGAN_KEY_CERTSPOTTER`.
+
+## Difesa
+
+- **Linee di base.** Uno scan dello storico approvato come stato atteso di
+  una rete, di un insieme di host, di questa macchina o della superficie
+  esterna. Ogni scan successivo della stessa serie viene confrontato con lui:
+  dispositivi, host, porte, servizi cambiati, socket in ascolto, file SUID,
+  nomi e porte esposte che non c'erano sono deviazioni, finché non si
+  correggono o non si approva un nuovo stato.
+- **Indicatori di compromissione.** Indirizzi, reti e domini ostili: una
+  lista propria (`ioc.txt` nella cartella della configurazione) e liste
+  pubbliche da accendere (abuse.ch Feodo Tracker e URLhaus, Spamhaus DROP,
+  blocklist.de, o altre). Si cercano in dispositivi della LAN, host del
+  port scan, accessi (critico se l'accesso è riuscito) e superficie esterna,
+  sulle copie locali: gli scan non usano la rete per questo. Le liste si
+  aggiornano con `morrigan ioc update` e prima degli scan programmati.
+- **Accessi.** Oltre alle regole di prima: password spraying (molti utenti
+  da un indirizzo) e attacchi distribuiti (molti indirizzi su un utente).
+- **Avvisi.** I cambiamenti che contano degli scan programmati (o di tutti)
+  per posta (SMTP con STARTTLS o TLS) e a un webhook (JSON, Slack e
+  Mattermost, Microsoft Teams). `morrigan alerts test` manda una prova.
+
+Deviazioni e indicatori diventano rilievi come gli altri: pagine (scheda
+Difesa di Rete e Porte), cambiamenti, notifiche, incarichi e report.
 
 ## Incarichi
 

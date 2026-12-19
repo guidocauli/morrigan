@@ -210,6 +210,7 @@ type Summary struct {
 	Kind       string    `json:"kind"`
 	Target     string    `json:"target"`
 	Profile    string    `json:"profile,omitempty"`
+	Ports      string    `json:"ports,omitempty"`
 	Privileged bool      `json:"privileged"`
 	Scheduled  bool      `json:"scheduled,omitempty"`
 	Started    time.Time `json:"started"`
@@ -236,7 +237,7 @@ type Summary struct {
 
 // Summarize riassume uno scan.
 func (s *Scan) Summarize() Summary {
-	r := Summary{ID: s.ID, Kind: s.Kind, Target: s.Target, Profile: s.Profile, Privileged: s.Privileged, Scheduled: s.Scheduled,
+	r := Summary{ID: s.ID, Kind: s.Kind, Target: s.Target, Profile: s.Profile, Ports: s.Ports, Privileged: s.Privileged, Scheduled: s.Scheduled,
 		Started: s.Started, Seconds: s.Finished.Sub(s.Started).Seconds(), Error: s.Error, Devices: len(s.Devices), Engagement: s.Engagement}
 	for _, h := range s.Hosts {
 		if h.Status == "up" {
@@ -452,6 +453,7 @@ func Compare(prev, cur *Scan) *Changes {
 	c := &Changes{Previous: prev.ID}
 	switch cur.Kind {
 	case KindARP:
+		confrontaRilievi(prev, cur, c)
 		prima := map[string]Device{}
 		for _, d := range prev.Devices {
 			prima[strings.ToLower(d.MAC)] = d
@@ -540,6 +542,7 @@ func Compare(prev, cur *Scan) *Changes {
 		ordina(c.OpenedPorts)
 		ordina(c.ClosedPorts)
 		c.NewCVEs, c.NewNotes = cveENoteNuove(prev, cur)
+		confrontaRilievi(prev, cur, c)
 	case KindLocal:
 		c.NewCVEs = cvePacchettiNuovi(prev, cur)
 		confrontaRilievi(prev, cur, c)

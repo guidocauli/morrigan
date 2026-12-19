@@ -351,7 +351,7 @@ func Estrai(s *audit.Scan) (out []visto, coperture map[string]bool) {
 	if s.Error != "" {
 		// uno scan fallito non dice che un rilievo è sparito
 		coperture = map[string]bool{}
-	} else if s.Kind != audit.KindPorts {
+	} else {
 		coperture[serie] = true
 	}
 	agg := func(v visto) { out = append(out, v) }
@@ -361,8 +361,10 @@ func Estrai(s *audit.Scan) (out []visto, coperture map[string]bool) {
 			continue
 		}
 		asset := s.Target
-		if f.Subject != "" && s.Kind == audit.KindExternal {
-			asset = f.Subject
+		// superficie esterna, linea di base e indicatori: la risorsa è il
+		// soggetto (fino al primo |)
+		if f.Subject != "" && (s.Kind == audit.KindExternal || strings.HasPrefix(f.Check, "b_") || strings.HasPrefix(f.Check, "i_")) {
+			asset, _, _ = strings.Cut(f.Subject, "|")
 		}
 		agg(visto{Finding: Finding{Key: s.Kind + "|" + s.Target + "|" + f.Check + "|" + f.Subject, Title: audit.FindingText(f),
 			Severity: g, Asset: asset, Source: s.Kind, Check: f.Check, Coverage: serie}, prova: f.Subject})

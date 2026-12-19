@@ -215,7 +215,7 @@ func ReportHTML(s *Scan) ([]byte, error) {
 		}
 		d["Cambi"] = r
 	}
-	if s.Kind == KindLocal || s.Kind == KindExternal || s.Kind == KindAccess {
+	if s.Kind == KindLocal || s.Kind == KindExternal || s.Kind == KindAccess || len(s.Findings) > 0 {
 		conti := map[string]int{}
 		var r []rigaReport
 		for _, f := range s.Findings {
