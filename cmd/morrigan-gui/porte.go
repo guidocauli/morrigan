@@ -487,9 +487,10 @@ func copiaTesto(b *widget.Button, t string) {
 	if b == nil {
 		return
 	}
-	icona := b.Icon
+	// si torna sempre all'icona della copia (due clic di seguito non devono
+	// lasciare la spunta)
 	b.SetIcon(theme.ConfirmIcon())
-	time.AfterFunc(1200*time.Millisecond, func() { fyne.Do(func() { b.SetIcon(icona) }) })
+	time.AfterFunc(1200*time.Millisecond, func() { fyne.Do(func() { b.SetIcon(theme.ContentCopyIcon()) }) })
 }
 
 // rigaCVEPorta: quanti CVE aperti, il più grave, e il passaggio alla pagina CVE.
