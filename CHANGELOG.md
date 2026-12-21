@@ -2,6 +2,16 @@
 
 ## In sviluppo
 
+### Risultati dello scan delle porte: leggibili e copiabili
+- «Copia tutto» copia lo scan in testo (intestazione, comando, host, porte,
+  rilievi, CVE in ordine di gravità, uscita degli script NSE); «Copia host»
+  e il pulsante su ogni porta, ogni rilievo e ogni script copiano solo quel
+  risultato.
+- Uscita degli script NSE a capo, senza scorrimento orizzontale (prima si
+  prendeva la rotella e la pagina non scorreva); anche gli script dell'host
+  (smb-os-discovery…), che prima non si vedevano.
+- Versioni lunghe di nmap intere sotto la riga della porta.
+
 ### Verifiche autorizzate (Red)
 - Regole di ingaggio applicate a ogni scan dell'incarico attivo: giorni e
   ore, profili ammessi, privilegi, moduli attivi della superficie esterna,

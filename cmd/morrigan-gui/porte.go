@@ -1,7 +1,9 @@
 // Morrigan — Guido Cauli <guido.cauli@gmail.com> — Licenza GPL-3.0
 //
 // Porte: port scan con nmap (profili), host e porte trovati con le note
-// dell'analisi, i CVE di ogni servizio, i cambiamenti dal precedente.
+// dell'analisi, i CVE di ogni servizio, i cambiamenti dal precedente. I
+// risultati si copiano in testo: tutto lo scan, un host, una porta, un
+// rilievo o l'uscita di uno script (audit.ReportText e simili).
 
 package main
 
@@ -11,9 +13,11 @@ import (
 	"sort"
 	"strconv"
 	"strings"
+	"time"
 
 	"fyne.io/fyne/v2"
 	"fyne.io/fyne/v2/container"
+	"fyne.io/fyne/v2/theme"
 	"fyne.io/fyne/v2/widget"
 
 	"github.com/guidocauli/morrigan/internal/audit"
@@ -81,6 +85,14 @@ func paginaPorte() fyne.CanvasObject {
 	riga2 := container.NewBorder(nil, nil, titoletto(T("mr_profilo")), container.NewHBox(priv, scansiona), profilo)
 
 	sintesi := paragrafo("", "placeholder")
+	copiaTutto := widget.NewButtonWithIcon(T("mr_copia_tutto"), theme.ContentCopyIcon(), nil)
+	copiaTutto.Importance = widget.LowImportance
+	copiaTutto.OnTapped = func() {
+		if s := st.Risultati[audit.KindPorts]; s != nil {
+			copiaTesto(copiaTutto, audit.ReportText(s))
+		}
+	}
+	rigaSintesi := container.NewBorder(nil, nil, nil, copiaTutto, sintesi)
 	erroreScan := paragrafo("", "error")
 	chiuse := paragrafo("", "warning")
 	cveTesto := paragrafo("", "placeholder")
@@ -137,6 +149,7 @@ func paginaPorte() fyne.CanvasObject {
 		if s == nil {
 			rigaCVE.Hide()
 			impostaParagrafo(sintesi, "", "placeholder")
+			copiaTutto.Hide()
 			impostaParagrafo(erroreScan, "", "error")
 			impostaParagrafo(chiuse, "", "warning")
 			vuota.Show()
@@ -165,6 +178,7 @@ func paginaPorte() fyne.CanvasObject {
 			}
 		}
 		impostaParagrafo(sintesi, t, "placeholder")
+		copiaTutto.Show()
 		impostaParagrafo(erroreScan, strings.TrimSpace(s.Error+"\n"+s.CVEError), "error")
 		impostaParagrafo(chiuse, "", "warning")
 		// CVE
@@ -335,7 +349,7 @@ func paginaPorte() fyne.CanvasObject {
 		bersaglio.SetText(st.BersaglioPorte)
 		st.BersaglioPorte = ""
 	}
-	testa := container.NewVBox(riga1, riga2, aiuto, widget.NewSeparator(), sintesi, erroreScan, chiuse, rigaCVE)
+	testa := container.NewVBox(riga1, riga2, aiuto, widget.NewSeparator(), rigaSintesi, erroreScan, chiuse, rigaCVE)
 	return container.NewBorder(testa, nil, nil, nil, corpo)
 }
 
@@ -358,9 +372,14 @@ func contaCVE(s *audit.Scan) (int, int) {
 	return n, g
 }
 
-var larghezzePorte = []float32{90, 120, 0, 0}
+// porta, stato, servizio, versione, copia
+var larghezzePorte = []float32{90, 110, 150, 0, 36}
 
-// schedaHost: un host con le sue porte.
+// una versione più lunga di così si legge intera sotto la riga
+const versioneLunga = 44
+
+// schedaHost: un host con le sue porte; ogni porta, ogni rilievo e l'uscita
+// degli script si copiano, come l'host intero.
 func schedaHost(h audit.Host, nuovo bool, aperte map[string]bool) fyne.CanvasObject {
 	nomi := []string{}
 	for _, x := range []string{h.Hostname} {
@@ -387,17 +406,23 @@ func schedaHost(h audit.Host, nuovo bool, aperte map[string]bool) fyne.CanvasObj
 	}
 	var altro *widget.Button
 	altro = pulsanteLieve("⋯", func() { menuRisorsa(h.Address, altro) })
-	box := container.NewVBox(container.NewBorder(nil, nil, container.NewHBox(tit, altri, segno), altro))
+	copiaHost := widget.NewButtonWithIcon(T("mr_copia_host"), theme.ContentCopyIcon(), nil)
+	copiaHost.Importance = widget.LowImportance
+	copiaHost.OnTapped = func() { copiaTesto(copiaHost, audit.HostText(h)) }
+	box := container.NewVBox(container.NewBorder(nil, nil, container.NewHBox(tit, altri, segno), container.NewHBox(copiaHost, altro)))
 	if len(det) > 0 {
 		box.Add(testo(strings.Join(det, " · "), cTestoDim, 11))
 	}
 	for _, n := range h.Notes {
-		box.Add(paragrafo("▲ "+audit.FindingText(n), nomeColoreGravita(n.Severity)))
+		box.Add(rigaRilievo(n))
+	}
+	if len(h.Scripts) > 0 {
+		box.Add(scriptPorta(h.Scripts))
 	}
 	if len(h.Ports) == 0 {
 		box.Add(testo(T("mr_nessuna_porta"), cTestoDim, 0))
 	} else {
-		box.Add(intestazione(larghezzePorte, T("mr_porta"), T("mr_stato"), T("mr_servizio"), T("mr_versione")))
+		box.Add(intestazione(larghezzePorte, T("mr_porta"), T("mr_stato"), T("mr_servizio"), T("mr_versione"), ""))
 	}
 	for _, p := range h.Ports {
 		aperta := p.State == "open"
@@ -415,10 +440,22 @@ func schedaHost(h audit.Host, nuovo bool, aperte map[string]bool) fyne.CanvasObj
 			serv = p.Tunnel + "/" + serv
 		}
 		ver := strings.TrimSpace(p.Product + " " + p.Version)
+		// una versione lunga (con le informazioni in più di nmap) va per
+		// intero sotto la riga, a capo; nella colonna resta il prodotto
+		lunga := len([]rune(ver)) > versioneLunga
+		colVer := ver
+		if lunga {
+			colVer = p.Product
+		}
+		porta := p
 		box.Add(riga(larghezzePorte, cella(fmt.Sprintf("%d/%s", p.Port, p.Proto), widget.MediumImportance), cella(statoT, statoImp),
-			cella(serv, widget.MediumImportance), cella(ver, widget.LowImportance)))
+			cella(serv, widget.MediumImportance), cella(colVer, widget.LowImportance),
+			bottoneCopia(func() string { return audit.PortText(h, porta) })))
+		if lunga {
+			box.Add(container.NewPadded(paragrafo(ver, "placeholder")))
+		}
 		for _, n := range p.Notes {
-			box.Add(container.NewPadded(paragrafo("▲ "+audit.FindingText(n), nomeColoreGravita(n.Severity))))
+			box.Add(container.NewPadded(rigaRilievo(n)))
 		}
 		if len(p.CVEs) > 0 {
 			box.Add(rigaCVEPorta(h, p))
@@ -428,6 +465,31 @@ func schedaHost(h audit.Host, nuovo bool, aperte map[string]bool) fyne.CanvasObj
 		}
 	}
 	return container.NewVBox(sfondo(cSuperf, box), widget.NewSeparator())
+}
+
+// rigaRilievo: un rilievo dell'analisi (va a capo) con il suo pulsante copia.
+func rigaRilievo(n audit.Finding) fyne.CanvasObject {
+	return container.NewBorder(nil, nil, nil, bottoneCopia(func() string { return audit.FindingLine(n) }),
+		paragrafo("▲ "+audit.FindingText(n), nomeColoreGravita(n.Severity)))
+}
+
+// bottoneCopia: solo l'icona; il testo si calcola al clic.
+func bottoneCopia(t func() string) *widget.Button {
+	var b *widget.Button
+	b = widget.NewButtonWithIcon("", theme.ContentCopyIcon(), func() { copiaTesto(b, t()) })
+	b.Importance = widget.LowImportance
+	return b
+}
+
+// copiaTesto: negli appunti, e il pulsante lo conferma per un momento.
+func copiaTesto(b *widget.Button, t string) {
+	st.win.Clipboard().SetContent(t)
+	if b == nil {
+		return
+	}
+	icona := b.Icon
+	b.SetIcon(theme.ConfirmIcon())
+	time.AfterFunc(1200*time.Millisecond, func() { fyne.Do(func() { b.SetIcon(icona) }) })
 }
 
 // rigaCVEPorta: quanti CVE aperti, il più grave, e il passaggio alla pagina CVE.
@@ -462,21 +524,38 @@ func rigaCVEPorta(h audit.Host, p audit.Port) fyne.CanvasObject {
 	return container.NewBorder(nil, nil, nil, vai, paragrafo(t, fyne.ThemeColorName(col)))
 }
 
-// scriptPorta: l'uscita degli script NSE, chiusa di serie.
+// scriptPorta: l'uscita degli script NSE, chiusa di serie. Le righe vanno a
+// capo (niente scorrimento orizzontale, che si mangiava la rotella della
+// pagina) e ogni script si copia da solo, oppure tutti insieme.
 func scriptPorta(s map[string]string) fyne.CanvasObject {
 	nomi := make([]string, 0, len(s))
 	for k := range s {
 		nomi = append(nomi, k)
 	}
 	sort.Strings(nomi)
-	var b strings.Builder
+	tutto := ""
+	corpo := container.NewVBox()
 	for _, k := range nomi {
-		b.WriteString(k + "\n")
-		for _, l := range strings.Split(strings.TrimSpace(s[k]), "\n") {
-			b.WriteString("  " + strings.TrimRight(l, " ") + "\n")
+		uscita := strings.TrimRight(s[k], " \n\t")
+		righe := []string{}
+		for _, l := range strings.Split(strings.TrimSpace(uscita), "\n") {
+			righe = append(righe, strings.TrimRight(l, " \t\r"))
 		}
+		blocco := k + ":\n  " + strings.Join(righe, "\n  ")
+		tutto += blocco + "\n"
+		tit := testo(k, cAccento, 12)
+		tit.TextStyle.Bold = true
+		corpo.Add(container.NewBorder(nil, nil, nil, bottoneCopia(func() string { return blocco }), tit))
+		r := widget.NewRichText(&widget.TextSegment{Text: strings.Join(righe, "\n"),
+			Style: widget.RichTextStyle{TextStyle: fyne.TextStyle{Monospace: true}, ColorName: theme.ColorNamePlaceHolder}})
+		r.Wrapping = fyne.TextWrapBreak
+		corpo.Add(r)
 	}
-	g := widget.NewTextGridFromString(strings.TrimRight(b.String(), "\n"))
-	a := widget.NewAccordion(widget.NewAccordionItem("NSE · "+strings.Join(nomi, ", "), container.NewHScroll(g)))
-	return a
+	if len(nomi) > 1 {
+		copiaTutti := widget.NewButtonWithIcon(T("mr_copia_script"), theme.ContentCopyIcon(), nil)
+		copiaTutti.Importance = widget.LowImportance
+		copiaTutti.OnTapped = func() { copiaTesto(copiaTutti, strings.TrimRight(tutto, "\n")) }
+		corpo.Objects = append([]fyne.CanvasObject{container.NewHBox(copiaTutti)}, corpo.Objects...)
+	}
+	return widget.NewAccordion(widget.NewAccordionItem("NSE · "+strings.Join(nomi, ", "), corpo))
 }
