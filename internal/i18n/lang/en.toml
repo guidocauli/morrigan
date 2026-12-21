@@ -69,6 +69,7 @@ mr_cve_senza_scan = "No port scan open: run a scan from the Ports page or open o
 mr_cve_porta = "%d CVEs · worst %s (%s)"
 mr_cve_porta_nessuno = "No open CVEs"
 mr_cve_porta_corretti = "%d fixed in %s"
+mr_cve_fonte = "SOURCE"
 mr_cve_filtro = "FILTER (CVE, TEXT, HOST, PRODUCT)"
 mr_cve_mostra_corretti = "Include the ones fixed by the distribution (%d)"
 mr_cve_nessuno = "No CVEs for the services found."

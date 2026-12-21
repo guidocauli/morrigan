@@ -95,7 +95,7 @@ func schedaBasi() fyne.CanvasObject {
 	st.ascolta(tStorico, aggiorna)
 	aggiorna()
 	testa := container.NewVBox(paragrafo(T("blue_basi_aiuto"), "placeholder"),
-		container.NewBorder(nil, nil, nil, approva, container.NewGridWithColumns(2, scansioni, nota)), esito, widget.NewSeparator(),
+		container.NewBorder(nil, nil, nil, approva, grigliaColonne(2, scansioni, nota)), esito, widget.NewSeparator(),
 		intestazione(larg, T("rep_tipo_scan"), T("rep_bersaglio"), T("blue_scan_approvato"), T("blue_approvato_da"), "", ""))
 	return container.NewBorder(testa, nil, nil, nil, container.NewVScroll(elenco))
 }
@@ -287,7 +287,7 @@ func schedaIOC() fyne.CanvasObject {
 	corpo := container.NewVBox(
 		paragrafo(T("blue_ioc_aiuto"), "placeholder"),
 		titoletto(T("blue_lista_propria")),
-		container.NewBorder(nil, nil, nil, container.NewHBox(aggiungi, importa), container.NewGridWithColumns(2, valore, nota)), esito,
+		container.NewBorder(nil, nil, nil, aCapo(aggiungi, importa), grigliaColonne(2, valore, nota)), esito,
 		propri, widget.NewSeparator(),
 		container.NewBorder(nil, nil, titoletto(T("blue_liste_pubbliche")), scarica), paragrafo(T("blue_liste_aiuto"), "placeholder"),
 		liste, statoListe, widget.NewSeparator(),
@@ -409,14 +409,14 @@ func schedaAvvisi() fyne.CanvasObject {
 		paragrafo(T("blue_avvisi_aiuto"), "placeholder"),
 		soglia, tutti, errori, widget.NewSeparator(),
 		posta,
-		container.NewGridWithColumns(3, campo(T("blue_server"), server), campo(T("blue_porta"), porta), campo(T("blue_sicurezza"), sicurezza)),
-		container.NewGridWithColumns(2, campo(T("blue_utente"), utente), campo(T("blue_password"), password)),
-		container.NewGridWithColumns(2, campo(T("blue_mittente"), mittente), campo(T("blue_destinatari"), destinatari)),
+		grigliaColonne(3, campo(T("blue_server"), server), campo(T("blue_porta"), porta), campo(T("blue_sicurezza"), sicurezza)),
+		grigliaColonne(2, campo(T("blue_utente"), utente), campo(T("blue_password"), password)),
+		grigliaColonne(2, campo(T("blue_mittente"), mittente), campo(T("blue_destinatari"), destinatari)),
 		widget.NewSeparator(),
 		hook,
 		container.NewBorder(nil, nil, nil, container.New(&larghezzaFissa{260}, formato), campo(T("blue_indirizzo"), url)),
 		widget.NewSeparator(),
-		container.NewBorder(nil, nil, nil, container.NewHBox(provaB, salva), esito), ultimo)
+		container.NewBorder(nil, nil, nil, aCapo(provaB, salva), esito), ultimo)
 	return container.NewVScroll(corpo)
 }
 

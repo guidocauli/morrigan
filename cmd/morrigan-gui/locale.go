@@ -32,7 +32,7 @@ func paginaLocale() fyne.CanvasObject {
 			st.avviaCVE(s.ID, audit.KindLocal, !s.CVEChecked.IsZero())
 		}
 	})
-	comandi := container.NewHBox(priv, esegui, cveBott)
+	comandi := aCapo(priv, esegui, cveBott)
 	sintesi := paragrafo("", "placeholder")
 	erroreScan := paragrafo("", "error")
 	rilievi, pacchetti, socket, suid, stat := container.NewVBox(), container.NewVBox(), container.NewVBox(), container.NewVBox(), container.NewVBox()
@@ -228,6 +228,9 @@ func costruisciSuid(s *audit.Scan) []fyne.CanvasObject {
 	if len(s.Suid) == 0 {
 		return []fyne.CanvasObject{paragrafo(T("mr_nessun_dato"), "placeholder")}
 	}
-	g := widget.NewTextGridFromString(strings.Join(s.Suid, "\n"))
-	return []fyne.CanvasObject{paragrafo(T("mr_suid_conta", len(s.Suid)), "placeholder"), g}
+	// a capo (i percorsi lunghi non allargano la pagina) e copiabili
+	tutto := strings.Join(s.Suid, "\n")
+	return []fyne.CanvasObject{
+		container.NewBorder(nil, nil, nil, bottoneCopia(func() string { return tutto }), paragrafo(T("mr_suid_conta", len(s.Suid)), "placeholder")),
+		testoMono(tutto)}
 }

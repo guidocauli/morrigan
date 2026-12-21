@@ -43,7 +43,7 @@ func paginaAccessi() fyne.CanvasObject {
 		st.avvia(audit.Options{Kind: audit.KindAccess, Since: time.Now().AddDate(0, 0, -g)})
 	})
 	descrFonti := paragrafo("", "placeholder")
-	comandi := container.NewBorder(nil, nil, nil, container.NewHBox(fonti, container.New(&larghezzaFissa{170}, periodo), avvia), descrFonti)
+	comandi := container.NewBorder(nil, nil, nil, aCapo(fonti, container.New(&larghezzaFissa{170}, periodo), avvia), descrFonti)
 
 	sintesi := paragrafo("", "placeholder")
 	erroreScan := paragrafo("", "error")
@@ -386,7 +386,7 @@ func graficoColori(valori [][2]float64, etichette []string, ogni int, sopra, sot
 	}
 	area := container.New(b, o...)
 	// etichette sotto, una ogni «ogni»
-	et := container.NewGridWithColumns(max(1, len(etichette)))
+	et := grigliaColonne(max(1, len(etichette)))
 	for i, e := range etichette {
 		if ogni > 1 && i%ogni != 0 {
 			e = ""
@@ -400,9 +400,9 @@ func graficoColori(valori [][2]float64, etichette []string, ogni int, sopra, sot
 func legenda() fyne.CanvasObject {
 	q := func(c color.Color, t string) fyne.CanvasObject {
 		r := canvas.NewRectangle(c)
-		return container.NewHBox(container.NewCenter(container.NewGridWrap(fyne.NewSize(10, 10), r)), testo(t, cTestoDim, 11))
+		return aCapo(container.NewCenter(container.NewGridWrap(fyne.NewSize(10, 10), r)), testo(t, cTestoDim, 11))
 	}
-	return container.NewHBox(q(cOK, T("mr_acc_riusciti")), q(cCritico, T("mr_acc_falliti")))
+	return aCapo(q(cOK, T("mr_acc_riusciti")), q(cCritico, T("mr_acc_falliti")))
 }
 
 func costruisciAndamento(a *audit.Access) []fyne.CanvasObject {

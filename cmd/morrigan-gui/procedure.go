@@ -231,7 +231,7 @@ func procPerimetro(vecchio *osint.Perimeter) {
 	}
 	passo2 := func() fyne.CanvasObject {
 		return container.NewVBox(paragrafo(T("mr_per_passo2"), "placeholder"),
-			container.NewHBox(pulsanteLieve(T("mr_proponi"), cerca)), statoProp, proposte,
+			aCapo(pulsanteLieve(T("mr_proponi"), cerca)), statoProp, proposte,
 			campo(T("mr_per_reti"), reti), campo(T("mr_per_asn"), asn))
 	}
 	passo3 := func() fyne.CanvasObject {
@@ -421,7 +421,7 @@ func procChiavi() {
 		}
 		elenco.Add(widget.NewSeparator())
 		elenco.Add(container.NewBorder(nil, nil, widget.NewLabelWithStyle(k.Name, fyne.TextAlignLeading, fyne.TextStyle{Bold: true}), link, stato))
-		elenco.Add(container.NewBorder(nil, nil, nil, container.NewHBox(prova, salva, togli), valore))
+		elenco.Add(container.NewBorder(nil, nil, nil, aCapo(prova, salva, togli), valore))
 	}
 	d := dialog.NewCustom(T("mr_chiavi"), T("mr_chiudi"), container.NewVScroll(elenco), st.win)
 	d.Resize(fyne.NewSize(680, 460))

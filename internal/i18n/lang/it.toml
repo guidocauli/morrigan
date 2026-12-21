@@ -69,6 +69,7 @@ mr_cve_senza_scan = "Nessun port scan aperto: lancia uno scan dalla pagina Porte
 mr_cve_porta = "%d CVE · il più grave %s (%s)"
 mr_cve_porta_nessuno = "Nessun CVE aperto"
 mr_cve_porta_corretti = "%d corretti in %s"
+mr_cve_fonte = "FONTE"
 mr_cve_filtro = "FILTRO (CVE, TESTO, HOST, PRODOTTO)"
 mr_cve_mostra_corretti = "Anche i corretti dalla distribuzione (%d)"
 mr_cve_nessuno = "Nessun CVE per i servizi trovati."

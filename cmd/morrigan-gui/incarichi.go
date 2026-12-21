@@ -74,7 +74,7 @@ func paginaIncarichi() fyne.CanvasObject {
 	cercaRil := widget.NewEntry()
 	cercaRil.SetPlaceHolder(T("eng_f_cerca"))
 	schedaRil := container.NewBorder(container.NewVBox(container.NewBorder(nil, nil, nil, aggiungiRil,
-		container.NewGridWithColumns(2, filtro, cercaRil)), testaRil), nil, nil, nil,
+		grigliaColonne(2, filtro, cercaRil)), testaRil), nil, nil, nil,
 		container.NewVScroll(elencoRil))
 
 	// --- risorse: gli host e i nomi dei rilievi ---
@@ -243,7 +243,7 @@ func paginaIncarichi() fyne.CanvasObject {
 			}
 			elencoRis.Add(riga([]float32{220, 90, 110, 0, 280}, cella(nome, widget.MediumImportance),
 				cella(fmt.Sprintf("%d / %d", x.aperti, x.tutti), widget.MediumImportance), cella(grav, imp),
-				cella(visto, widget.LowImportance), container.NewHBox(azioni...)))
+				cella(visto, widget.LowImportance), aCapo(azioni...)))
 		}
 		if len(ordine) == 0 {
 			elencoRis.Add(vuoto(T("eng_nessun_rilievo")))
@@ -494,7 +494,7 @@ func paginaIncarichi() fyne.CanvasObject {
 	aggiorna()
 
 	testa := container.NewVBox(aiuto,
-		container.NewBorder(nil, nil, titoletto(T("eng_incarico")), container.NewHBox(report, modifica, sospendi, attiva, chiudi, nuovo), scelta),
+		container.NewBorder(nil, nil, titoletto(T("eng_incarico")), aCapo(report, modifica, sospendi, attiva, chiudi, nuovo), scelta),
 		statoAttivo, widget.NewSeparator())
 	return container.NewBorder(testa, nil, nil, nil, corpo)
 }
@@ -603,7 +603,7 @@ func formIncarico(e *engage.Engagement) {
 	note := multi(e.Notes, 2)
 	// regole applicate agli scan
 	giorni := make([]*widget.Check, 7)
-	rigaGiorni := container.NewHBox()
+	rigaGiorni := aCapo()
 	for i := range giorni {
 		giorni[i] = widget.NewCheck(T(fmt.Sprintf("eng_giorno_%d", i+1)), nil)
 		giorni[i].SetChecked(len(e.Days) == 0)
@@ -616,7 +616,7 @@ func formIncarico(e *engage.Engagement) {
 	ore.SetText(e.Hours)
 	ore.SetPlaceHolder("09:00-18:00")
 	profili := make([]*widget.Check, len(audit.Profiles))
-	rigaProfili := container.NewHBox()
+	rigaProfili := aCapo()
 	for i, p := range audit.Profiles {
 		profili[i] = widget.NewCheck(T("mr_profilo_"+p), nil)
 		profili[i].SetChecked(len(e.Profiles) == 0)
@@ -649,16 +649,16 @@ func formIncarico(e *engage.Engagement) {
 	errore := paragrafo("", "error")
 
 	corpo := container.NewVBox(
-		container.NewGridWithColumns(2, campo(T("eng_nome"), nome), campo(T("eng_tipo"), tipo)),
-		container.NewGridWithColumns(2, campo(T("eng_cliente"), cliente), campo(T("eng_autorizzato_da"), autDa)),
+		grigliaColonne(2, campo(T("eng_nome"), nome), campo(T("eng_tipo"), tipo)),
+		grigliaColonne(2, campo(T("eng_cliente"), cliente), campo(T("eng_autorizzato_da"), autDa)),
 		campo(T("eng_autorizzazione"), aut),
-		container.NewGridWithColumns(2, campo(T("eng_dal"), dal), campo(T("eng_al"), al)),
+		grigliaColonne(2, campo(T("eng_dal"), dal), campo(T("eng_al"), al)),
 		paragrafo(T("eng_perimetro_aiuto"), "placeholder"),
-		container.NewGridWithColumns(2, campo(T("eng_perimetro"), perimetro), campo(T("eng_esclusi"), esclusi)),
+		grigliaColonne(2, campo(T("eng_perimetro"), perimetro), campo(T("eng_esclusi"), esclusi)),
 		campo(T("eng_regole"), regole),
 		widget.NewSeparator(), titoletto(T("rep_regole_applicate")), paragrafo(T("eng_regole_aiuto"), "placeholder"),
 		campo(T("eng_giorni"), container.NewHScroll(rigaGiorni)),
-		container.NewGridWithColumns(3, campo(T("eng_ore"), ore), campo(T("eng_max_rate"), maxRate), campo(T("eng_tempi"), ritmo)),
+		grigliaColonne(3, campo(T("eng_ore"), ore), campo(T("eng_max_rate"), maxRate), campo(T("eng_tempi"), ritmo)),
 		campo(T("eng_profili"), container.NewHScroll(rigaProfili)),
 		noPriv, noOsint, widget.NewSeparator(),
 		campo(T("eng_note"), note), usa, errore)
@@ -800,7 +800,7 @@ func formRilievo(id, asset string) {
 	prova.Wrapping = fyne.TextWrapWord
 	errore := paragrafo("", "error")
 	corpo := container.NewVBox(campo(T("eng_f_titolo"), titolo),
-		container.NewGridWithColumns(2, campo(T("eng_f_gravita"), gravita), campo(T("eng_f_risorsa"), risorsa)),
+		grigliaColonne(2, campo(T("eng_f_gravita"), gravita), campo(T("eng_f_risorsa"), risorsa)),
 		campo(T("eng_f_descrizione"), descr), campo(T("eng_f_raccomandazione"), racc), campo(T("eng_f_prova"), prova), errore)
 	var d dialog.Dialog
 	salva := pulsante(T("mr_salva"), func() {
@@ -962,7 +962,7 @@ func vistaRilievo(id string, f *engage.Finding) fyne.CanvasObject {
 	titolo.Wrapping = fyne.TextWrapWord
 	grav := testo(T("eng_g_"+f.Severity), coloreCVE(f.Severity), 12)
 	grav.TextStyle.Bold = true
-	sotto := container.NewHBox(grav, testo("· "+T("eng_st_"+f.Status)+" · "+fonteRilievo(f.Source)+" · "+f.ID, cTestoDim, 12))
+	sotto := aCapo(grav, testo("· "+T("eng_st_"+f.Status)+" · "+fonteRilievo(f.Source)+" · "+f.ID, cTestoDim, 12))
 
 	info := container.NewVBox()
 	riga := func(k, v string) {
@@ -1002,7 +1002,7 @@ func vistaRilievo(id string, f *engage.Finding) fyne.CanvasObject {
 				apri := pulsanteLieve(T("eng_apri"), func() {
 					st.apriURL((&url.URL{Scheme: "file", Path: filepath.ToSlash(engage.EvidencePath(id, ev))}).String())
 				})
-				prove.Add(container.NewBorder(nil, nil, nil, container.NewHBox(apri, controlla),
+				prove.Add(container.NewBorder(nil, nil, nil, aCapo(apri, controlla),
 					container.NewVBox(cellaPiccola(t+"  · "+ev.File, widget.MediumImportance), esitoImpronta)))
 			default:
 				prove.Add(cellaPiccola(t, widget.MediumImportance))
@@ -1101,9 +1101,9 @@ func vistaRilievo(id string, f *engage.Finding) fyne.CanvasObject {
 	}
 	azioni = append(azioni, salva)
 	corpo := container.NewVBox(titolo, sotto,
-		container.NewHBox(link...), widget.NewSeparator(),
-		container.NewGridWithColumns(2, campo(T("eng_f_stato"), stato), campo(T("eng_f_gravita"), gravita)),
-		container.NewGridWithColumns(2, campo(T("eng_f_responsabile"), resp), campo(T("eng_f_scadenza"), scad)),
+		aCapo(link...), widget.NewSeparator(),
+		grigliaColonne(2, campo(T("eng_f_stato"), stato), campo(T("eng_f_gravita"), gravita)),
+		grigliaColonne(2, campo(T("eng_f_responsabile"), resp), campo(T("eng_f_scadenza"), scad)),
 		campo(T("eng_f_raccomandazione"), racc), campo(T("eng_f_nota"), nota), campo(T("eng_f_prova"), prova), errore,
 		widget.NewSeparator(), info)
 	vista = vistaDettaglio(azioni, container.NewVScroll(corpo))
@@ -1149,7 +1149,7 @@ func formReport(e *engage.Engagement) {
 	esito := paragrafo("", "placeholder")
 	corpo := container.NewVBox(paragrafo(T("eng_rep_aiuto"), "placeholder"),
 		campo(T("eng_rep_formato"), formato), taglio,
-		container.NewGridWithColumns(2, soloAperti, gravita), registro, esito)
+		grigliaColonne(2, soloAperti, gravita), registro, esito)
 	var d dialog.Dialog
 	// prepara il report con le scelte del dialogo
 	prepara := func() (*engage.Report, string, bool) {

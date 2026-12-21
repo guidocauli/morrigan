@@ -29,9 +29,8 @@ func paginaProgrammati() fyne.CanvasObject {
 	// --- nuovo scan programmato ---
 	tipi := []string{audit.KindARP, audit.KindPorts, audit.KindLocal}
 	nomiTipi := []string{T("mr_tipo_arp"), T("mr_tipo_ports"), T("mr_tipo_local")}
-	tipo := widget.NewRadioGroup(nomiTipi, nil)
-	tipo.Horizontal = true
-	tipo.Required = true
+	// a tendina: una fila di opzioni non va a capo e allargava la pagina
+	tipo := widget.NewSelect(nomiTipi, nil)
 	rete := widget.NewSelect(nil, nil)
 	rete.PlaceHolder = T("mr_nessuna_rete")
 	bersaglio := widget.NewEntry()
@@ -49,9 +48,8 @@ func paginaProgrammati() fyne.CanvasObject {
 	for i, f := range frequenze {
 		nomiFreq[i] = T("mr_ogni_" + strconv.Itoa(f))
 	}
-	freq := widget.NewRadioGroup(nomiFreq, nil)
-	freq.Horizontal = true
-	freq.Required = true
+	// a tendina: una fila di opzioni non va a capo e allargava la pagina
+	freq := widget.NewSelect(nomiFreq, nil)
 	freq.SetSelected(nomiFreq[1])
 	notifica := widget.NewCheck(T("mr_notifica_cambi"), nil)
 	notifica.SetChecked(true)
@@ -60,7 +58,7 @@ func paginaProgrammati() fyne.CanvasObject {
 	campoBers := campo(T("mr_bersaglio"), bersaglio)
 	campoProf := campo(T("mr_profilo"), profilo)
 	campoPorte := campo(T("mr_porte_opz"), porte)
-	dettagli := container.NewGridWithColumns(3, campoRete, campoBers, campoProf, campoPorte)
+	dettagli := grigliaColonne(3, campoRete, campoBers, campoProf, campoPorte)
 	scegliTipo := func() string {
 		for i, n := range nomiTipi {
 			if n == tipo.Selected {
@@ -114,7 +112,7 @@ func paginaProgrammati() fyne.CanvasObject {
 		bersaglio.SetText("")
 	})
 	nuovo := container.NewVBox(titoletto(T("mr_nuovo_programmato")), tipo, dettagli,
-		container.NewBorder(nil, nil, titoletto(T("mr_frequenza")), container.NewHBox(notifica, aggiungi), freq))
+		container.NewBorder(nil, nil, titoletto(T("mr_frequenza")), aCapo(notifica, aggiungi), freq))
 
 	// --- elenco ---
 	elenco := container.NewVBox()
@@ -185,7 +183,9 @@ func schedaRecipe(r osint.Recipe) fyne.CanvasObject {
 	if r.Perimeter != "" {
 		tit += " · " + r.Perimeter
 	}
-	nome := testo(tit, cTesto, 0)
+	// il titolo (con bersaglio e porte, anche lunghi) si tronca con i puntini
+	nome := widget.NewLabel(tit)
+	nome.Truncation = fyne.TextTruncateEllipsis
 	nomiFreq := make([]string, len(osint.Cadenze))
 	scelta := 0
 	for i, c := range osint.Cadenze {
@@ -251,7 +251,7 @@ func schedaRecipe(r osint.Recipe) fyne.CanvasObject {
 	if r.Builtin {
 		togli.Hide()
 	}
-	destra := container.NewHBox(freq, notif, ora, apri, togli)
+	destra := aCapo(freq, notif, ora, apri, togli)
 	sinistra := container.NewVBox(nome, paragrafo(ultimo, col))
 	return container.NewVBox(sfondo(cSuperf, container.NewBorder(nil, nil, nil, destra, sinistra)), widget.NewSeparator())
 }
@@ -267,7 +267,9 @@ func schedaProgrammato(p audit.Schedule) fyne.CanvasObject {
 			tit += " · " + p.Ports
 		}
 	}
-	nome := testo(tit, cTesto, 0)
+	// il titolo (con bersaglio e porte, anche lunghi) si tronca con i puntini
+	nome := widget.NewLabel(tit)
+	nome.Truncation = fyne.TextTruncateEllipsis
 	ogni := testo(T("mr_ogni_"+strconv.Itoa(p.Every)), cAccento, 0)
 	ultimo := T("mr_mai_eseguito")
 	col := fyne.ThemeColorName("placeholder")
@@ -299,7 +301,7 @@ func schedaProgrammato(p audit.Schedule) fyne.CanvasObject {
 		apri.Hide()
 	}
 	togli := pulsanteLieve(T("mr_elimina"), func() { st.togliProgrammato(p.ID) })
-	destra := container.NewHBox(attivo, notif, ora, apri, togli)
-	sinistra := container.NewVBox(container.NewHBox(nome, ogni), paragrafo(ultimo, col))
+	destra := aCapo(attivo, notif, ora, apri, togli)
+	sinistra := container.NewVBox(container.NewBorder(nil, nil, nil, ogni, nome), paragrafo(ultimo, col))
 	return container.NewVBox(sfondo(cSuperf, container.NewBorder(nil, nil, nil, destra, sinistra)), widget.NewSeparator())
 }

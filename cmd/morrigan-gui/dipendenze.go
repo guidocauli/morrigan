@@ -48,7 +48,7 @@ func paginaDipendenze() fyne.CanvasObject {
 		funzione := paragrafo(T(d.Funzione), "foreground")
 		dettagli := container.NewVBox(funzione)
 		if d.Presente {
-			dettagli.Add(testo(d.Percorso, cTestoDim, 11))
+			dettagli.Add(testoMono(d.Percorso))
 		} else {
 			if d.Comando != "" {
 				cmd := widget.NewLabel(d.Comando)

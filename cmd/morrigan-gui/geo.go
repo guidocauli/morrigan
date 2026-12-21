@@ -498,7 +498,7 @@ func paginaGeo() fyne.CanvasObject {
 		}
 	})
 	comandi := container.NewVBox(
-		container.NewBorder(nil, nil, nil, container.NewHBox(ferma, esporta, avvia), campo(T("mr_geo_origine"), origine)),
+		container.NewBorder(nil, nil, nil, aCapo(ferma, esporta, avvia), campo(T("mr_geo_origine"), origine)),
 		zonaElenco, storico, barra, stato)
 	return container.NewBorder(container.NewVBox(aiuto, comandi, widget.NewSeparator()), nil, nil, nil, corpo)
 }

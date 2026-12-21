@@ -94,10 +94,10 @@ func paginaEsterno() fyne.CanvasObject {
 
 	// perimetro e recipe affiancati, Avvia a destra
 	riga1 := container.NewBorder(nil, nil, nil, container.NewVBox(layout.NewSpacer(), avvia),
-		container.NewGridWithColumns(2,
-			container.NewBorder(nil, nil, nil, container.NewVBox(layout.NewSpacer(), container.NewHBox(modifica, nuovo)), campo(T("mr_perimetro"), sceltaPer)),
+		grigliaColonne(2,
+			container.NewBorder(nil, nil, nil, container.NewVBox(layout.NewSpacer(), aCapo(modifica, nuovo)), campo(T("mr_perimetro"), sceltaPer)),
 			container.NewBorder(nil, nil, nil, container.NewVBox(layout.NewSpacer(), nuovaRec), campo(T("mr_recipe"), sceltaRec))))
-	strumenti := container.NewHBox(layout.NewSpacer(), chiavi, esporta, importa)
+	strumenti := container.NewBorder(nil, nil, nil, aCapo(chiavi, esporta, importa))
 	comandi := container.NewVBox(riga1, avanzate)
 
 	// --- risultati ---

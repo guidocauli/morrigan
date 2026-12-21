@@ -31,7 +31,7 @@ func paginaRete() fyne.CanvasObject {
 		}
 		st.avvia(audit.Options{Kind: audit.KindARP, Target: reti[i].CIDR, Privileged: priv.Checked})
 	})
-	comandi := container.NewBorder(nil, nil, nil, container.NewHBox(priv, scansiona), scelta)
+	comandi := container.NewBorder(nil, nil, nil, aCapo(priv, scansiona), scelta)
 
 	sintesi := paragrafo("", "placeholder")
 	erroreScan := paragrafo("", "error")
@@ -49,7 +49,7 @@ func paginaRete() fyne.CanvasObject {
 			porte := widget.NewButton(T("mr_porte_di"), nil)
 			porte.Importance = widget.LowImportance
 			return riga(larghezze, cella("", widget.MediumImportance), cella("", widget.MediumImportance), cella("", widget.LowImportance),
-				cella("", widget.MediumImportance), container.NewHBox(noto, porte, pulsanteLieve("⋯", nil)))
+				cella("", widget.MediumImportance), aCapo(noto, porte, pulsanteLieve("⋯", nil)))
 		},
 		func(i widget.ListItemID, o fyne.CanvasObject) {
 			if i >= len(dev) {

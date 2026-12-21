@@ -242,8 +242,11 @@ func finestra(azione, bersaglio string) fyne.CanvasObject {
 	barraInf.Stop()
 	barraInf.Hide()
 	annulla := pulsanteLieve(T("mr_annulla"), func() { st.ferma() })
-	errore := testo("", cCritico, 12)
-	riquadroLavoro := container.NewHBox(inCorso, container.New(&larghezzaFissa{220}, container.NewStack(barra, barraInf)), annulla)
+	// l'errore si tronca con i puntini: una riga lunga non allarga la finestra
+	errore := widget.NewLabel("")
+	errore.Importance = widget.DangerImportance
+	errore.Truncation = fyne.TextTruncateEllipsis
+	riquadroLavoro := aCapo(inCorso, container.New(&larghezzaFissa{220}, container.NewStack(barra, barraInf)), annulla)
 	aggiornaStato := func() {
 		l := st.Lavoro
 		for _, s := range sezioni {
@@ -259,8 +262,7 @@ func finestra(azione, bersaglio string) fyne.CanvasObject {
 		if l == nil {
 			riquadroLavoro.Hide()
 			barraInf.Stop()
-			errore.Text = primaRiga(st.Errore)
-			errore.Refresh()
+			errore.SetText(primaRiga(st.Errore))
 			errore.Show()
 			return
 		}
@@ -270,7 +272,7 @@ func finestra(azione, bersaglio string) fyne.CanvasObject {
 		if l.Task != "" {
 			t += " · " + l.Task
 		}
-		inCorso.Text = t
+		inCorso.Text = accorcia(t, 60)
 		inCorso.Refresh()
 		// l'animazione della barra senza avanzamento gira solo mentre si vede
 		if l.Percent < 0 {

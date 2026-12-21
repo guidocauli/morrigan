@@ -42,6 +42,15 @@ func paragrafo(t string, colore fyne.ThemeColorName) *widget.RichText {
 	return r
 }
 
+// testoMono: testo a spaziatura fissa (uscite di comandi, percorsi) che va a
+// capo dove serve, senza allargare la pagina.
+func testoMono(t string) *widget.RichText {
+	r := widget.NewRichText(&widget.TextSegment{Text: t,
+		Style: widget.RichTextStyle{TextStyle: fyne.TextStyle{Monospace: true}, ColorName: theme.ColorNamePlaceHolder}})
+	r.Wrapping = fyne.TextWrapBreak
+	return r
+}
+
 // imposta il testo di un paragrafo (senza ricrearlo)
 func impostaParagrafo(r *widget.RichText, t string, colore fyne.ThemeColorName) {
 	// vuoto: non occupa spazio
@@ -150,7 +159,17 @@ func (c *colonne) Layout(o []fyne.CanvasObject, dim fyne.Size) {
 		}
 	}
 	pad := theme.Padding()
-	resto := dim.Width - fisso - pad*float32(len(c.larghezze)-1)
+	spazi := pad * float32(len(c.larghezze)-1)
+	// finestra stretta: le colonne fisse si restringono insieme (il testo
+	// delle celle si tronca con i puntini), le elastiche tengono 40
+	scala := float32(1)
+	if minimo := fisso + spazi + 40*float32(elastiche); dim.Width < minimo && fisso > 0 {
+		scala = (dim.Width - spazi - 40*float32(elastiche)) / fisso
+		if scala < 0.3 {
+			scala = 0.3
+		}
+	}
+	resto := dim.Width - fisso*scala - spazi
 	if elastiche > 1 {
 		resto /= float32(elastiche)
 	}
@@ -163,8 +182,8 @@ func (c *colonne) Layout(o []fyne.CanvasObject, dim fyne.Size) {
 			ob.Hide()
 			continue
 		}
-		l := c.larghezze[i]
-		if l == 0 {
+		l := c.larghezze[i] * scala
+		if c.larghezze[i] == 0 {
 			l = resto
 		}
 		h := ob.MinSize().Height
@@ -174,6 +193,7 @@ func (c *colonne) Layout(o []fyne.CanvasObject, dim fyne.Size) {
 	}
 }
 
+// la larghezza minima resta piccola: la riga si stringe con la finestra
 func (c *colonne) MinSize(o []fyne.CanvasObject) fyne.Size {
 	h := float32(0)
 	w := float32(0)
@@ -185,8 +205,14 @@ func (c *colonne) MinSize(o []fyne.CanvasObject) fyne.Size {
 			w += c.larghezze[i] + theme.Padding()
 		}
 	}
+	if w+40 > colonneMin {
+		return fyne.NewSize(colonneMin, h)
+	}
 	return fyne.NewSize(w+40, h)
 }
+
+// sotto questa larghezza una riga a colonne si stringe invece di allargare
+const colonneMin = 300
 
 func riga(larghezze []float32, o ...fyne.CanvasObject) *fyne.Container {
 	return container.New(&colonne{larghezze}, o...)
@@ -194,9 +220,11 @@ func riga(larghezze []float32, o ...fyne.CanvasObject) *fyne.Container {
 
 // intestazione: la riga dei titoli di una tabella.
 func intestazione(larghezze []float32, titoli ...string) fyne.CanvasObject {
+	// titoli che si troncano con i puntini: con la riga stretta non si
+	// sovrappongono
 	o := make([]fyne.CanvasObject, len(titoli))
 	for i, t := range titoli {
-		o[i] = titoletto(t)
+		o[i] = cellaPiccola(t, widget.LowImportance)
 	}
 	return container.NewVBox(riga(larghezze, o...), widget.NewSeparator())
 }

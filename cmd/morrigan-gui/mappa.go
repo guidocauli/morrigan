@@ -562,7 +562,7 @@ func (r *rendMappa) Destroy()                     {}
 // vistaMappa: la mappa con i pulsanti della vista e la legenda.
 func vistaMappa(m *mappa, legenda fyne.CanvasObject) fyne.CanvasObject {
 	b := func(t string, f func()) *widget.Button { return pulsanteLieve(t, f) }
-	barra := container.NewHBox(
+	barra := aCapo(
 		b(T("mr_mappa_mondo"), func() { m.Vista(0, 15, 1) }),
 		b(T("mr_mappa_europa"), func() { m.Vista(12, 52, 6) }),
 		b(T("mr_mappa_italia"), func() { m.Vista(12.5, 42, 14) }),
@@ -580,7 +580,7 @@ func vistaMappa(m *mappa, legenda fyne.CanvasObject) fyne.CanvasObject {
 
 // legendaPunti: un quadratino colorato per voce.
 func legendaPunti(voci ...any) fyne.CanvasObject {
-	c := container.NewHBox()
+	c := aCapo()
 	for i := 0; i+1 < len(voci); i += 2 {
 		col := voci[i].(color.NRGBA)
 		r := canvas.NewCircle(col)

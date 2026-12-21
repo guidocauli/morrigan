@@ -42,7 +42,7 @@ func paginaStorico() fyne.CanvasObject {
 			el := pulsanteLieve(T("mr_elimina"), nil)
 			altro := pulsanteLieve("⋯", nil)
 			return riga(larghezze, cella("", widget.MediumImportance), cella("", widget.HighImportance), cella("", widget.MediumImportance),
-				cellaPiccola("", widget.LowImportance), container.NewHBox(apri, html, js, el, altro))
+				cellaPiccola("", widget.LowImportance), aCapo(apri, html, js, el, altro))
 		},
 		func(i widget.ListItemID, o fyne.CanvasObject) {
 			if i >= len(mostrati) {

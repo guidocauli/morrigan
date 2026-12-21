@@ -71,9 +71,8 @@ func elencoCVE(s *audit.Scan) []voceCVE {
 func paginaCVE() fyne.CanvasObject {
 	fonti := []string{audit.KindPorts, audit.KindLocal}
 	nomiFonti := []string{T("mr_cve_fonte_ports"), T("mr_cve_fonte_local")}
-	fonte := widget.NewRadioGroup(nomiFonti, nil)
-	fonte.Horizontal = true
-	fonte.Required = true
+	// a tendina: una fila di opzioni non va a capo e allargava la pagina
+	fonte := widget.NewSelect(nomiFonti, nil)
 	filtro := widget.NewEntry()
 	filtro.SetPlaceHolder("CVE-2024-…, openssh, 192.168.1.10 22/tcp")
 	corretti := widget.NewCheck("", nil)
@@ -166,7 +165,7 @@ func paginaCVE() fyne.CanvasObject {
 					nav.VaiRadice(audit.KindPorts)
 				}))
 			}
-			dColpiti.Add(container.NewBorder(nil, nil, nil, container.NewHBox(azioni...), cellaPiccola(x, widget.MediumImportance)))
+			dColpiti.Add(container.NewBorder(nil, nil, nil, aCapo(azioni...), cellaPiccola(x, widget.MediumImportance)))
 		}
 		if id := st.IncaricoAttivo; id != "" {
 			if fs, err := engage.Findings(id); err == nil {
@@ -210,7 +209,7 @@ func paginaCVE() fyne.CanvasObject {
 	chiave.SetPlaceHolder("NVD API key")
 	salvaChiave := pulsanteLieve(T("mr_cve_chiave_salva"), nil)
 	togliChiave := pulsanteLieve(T("mr_cve_chiave_togli"), nil)
-	rigaChiave := container.NewBorder(nil, nil, nil, container.NewHBox(salvaChiave, togliChiave), chiave)
+	rigaChiave := container.NewBorder(nil, nil, nil, aCapo(salvaChiave, togliChiave), chiave)
 	aggiornaChiave := func() {
 		if audit.NVDKey(st.dir) != "" {
 			impostaParagrafo(chiaveTesto, T("mr_cve_chiave_si"), "success")
@@ -353,7 +352,9 @@ func paginaCVE() fyne.CanvasObject {
 	st.ascolta(tCVE, aggiorna)
 	aggiornaChiave()
 	aggiorna()
-	comandi := container.NewBorder(nil, nil, fonte, container.NewHBox(corretti, cerca), campo(T("mr_cve_filtro"), filtro))
+	// fonte e filtro in colonne (una sotto l'altra se la finestra è stretta)
+	comandi := container.NewVBox(grigliaColonne(2, campo(T("mr_cve_fonte"), fonte), campo(T("mr_cve_filtro"), filtro)),
+		aCapo(corretti, cerca))
 	testa := container.NewVBox(comandi, sintesi)
 	piede := container.NewVBox(widget.NewSeparator(), chiaveTesto, rigaChiave)
 	return container.NewBorder(testa, piede, nil, nil, corpo)

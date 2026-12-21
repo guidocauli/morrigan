@@ -2,6 +2,18 @@
 
 ## In sviluppo
 
+### Finestre strette (window manager tiling)
+- Testo e pulsanti non escono più dalla finestra: file di pulsanti e opzioni
+  vanno a capo, i campi in colonne diventano righe, le tessere dei conti si
+  dispongono su più righe, le righe delle tabelle si stringono (testo con i
+  puntini), i profili e le frequenze sono a tendina, nomi, dettagli,
+  percorsi e uscite dei comandi vanno a capo; errori lunghi in basso con i
+  puntini. Ogni pagina sta in 520 px (prova automatica, anche con risultati).
+- Porte: con i risultati la spiegazione del profilo si toglie per lasciare
+  posto alla tabella (torna cambiando profilo); il profilo è un campo della
+  prima riga.
+- Questa macchina: file SUID a capo e copiabili.
+
 ### Risultati dello scan delle porte: leggibili e copiabili
 - «Copia tutto» copia lo scan in testo (intestazione, comando, host, porte,
   rilievi, CVE in ordine di gravità, uscita degli script NSE); «Copia host»

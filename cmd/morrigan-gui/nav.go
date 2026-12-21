@@ -13,7 +13,6 @@ import (
 	"fyne.io/fyne/v2"
 	"fyne.io/fyne/v2/container"
 	"fyne.io/fyne/v2/driver/desktop"
-	"fyne.io/fyne/v2/layout"
 	"fyne.io/fyne/v2/widget"
 )
 
@@ -61,14 +60,14 @@ func nuovoNavigatore(sezioni []*sezione) *navigatore {
 	n.avanti = pulsanteLieve("›", n.prosegui)
 	n.indietro.Disable()
 	n.avanti.Disable()
-	n.percorso = container.NewHBox()
+	n.percorso = aCapo()
 	return n
 }
 
 // barra: indietro, avanti, il percorso e «Vai a…»
 func (n *navigatore) barra() fyne.CanvasObject {
 	vaiA := pulsanteLieve(T("nav_vai_a")+"  Ctrl+K", apriVaiA)
-	return container.NewVBox(container.NewBorder(nil, nil, container.NewHBox(n.indietro, n.avanti), vaiA,
+	return container.NewVBox(container.NewBorder(nil, nil, aCapo(n.indietro, n.avanti), vaiA,
 		container.NewHScroll(n.percorso)), widget.NewSeparator())
 }
 
@@ -357,7 +356,7 @@ func (n *navigatore) tasti(c fyne.Canvas) {
 // vistaDettaglio: il corpo di un dettaglio con «Indietro» e le azioni in alto.
 func vistaDettaglio(azioni []fyne.CanvasObject, corpo fyne.CanvasObject) fyne.CanvasObject {
 	indietro := pulsanteLieve("‹ "+T("nav_indietro"), func() { nav.Chiudi() })
-	riga := container.NewHBox(append([]fyne.CanvasObject{indietro, layout.NewSpacer()}, azioni...)...)
+	riga := container.NewBorder(nil, nil, indietro, aCapo(azioni...))
 	return container.NewBorder(riga, nil, nil, nil, corpo)
 }
 

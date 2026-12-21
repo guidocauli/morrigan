@@ -51,7 +51,7 @@ func (t *tessera) Numero(n int, c color.Color) {
 
 // filaTessere: le tessere affiancate, della stessa larghezza.
 func filaTessere(t ...*tessera) fyne.CanvasObject {
-	g := container.NewGridWithColumns(len(t))
+	g := griglia(len(t), 90)
 	for _, x := range t {
 		g.Add(x.box)
 	}
@@ -112,7 +112,7 @@ func classifica(titolo string, l []voceConto, n int) fyne.CanvasObject {
 
 // colonneDue: due blocchi affiancati (classifiche).
 func colonneDue(a, b fyne.CanvasObject) fyne.CanvasObject {
-	return container.NewGridWithColumns(2, a, b)
+	return grigliaColonne(2, a, b)
 }
 
 // scorri: contenuto scorrevole in una scheda.

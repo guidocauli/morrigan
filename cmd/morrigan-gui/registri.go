@@ -472,8 +472,8 @@ func paginaLog() fyne.CanvasObject {
 	}
 
 	// righe dei controlli per origine
-	rigaJournal := container.NewBorder(nil, nil, container.NewHBox(bottServizi, soloAvvio), nil, campoPercorso(cartella, modoCartella, T("mr_log_cartella_ph"), nil))
-	rigaFile := container.NewGridWithColumns(2, sceltaFile, campoPercorso(altroFile, modoFile, T("mr_log_scegli_file"), nil))
+	rigaJournal := container.NewBorder(nil, nil, aCapo(bottServizi, soloAvvio), nil, campoPercorso(cartella, modoCartella, T("mr_log_cartella_ph"), nil))
+	rigaFile := grigliaColonne(2, sceltaFile, campoPercorso(altroFile, modoFile, T("mr_log_scegli_file"), nil))
 	rigaSistema := container.NewBorder(nil, nil, widget.NewLabel(T("mr_log_registri")), nil, registri)
 	aggiornaOrigine := func() {
 		rigaJournal.Hide()
@@ -512,14 +512,14 @@ func paginaLog() fyne.CanvasObject {
 	aggiornaOrigine()
 
 	// origine e pulsanti sempre visibili; i filtri si possono chiudere
-	testaOrig := container.NewBorder(nil, nil, nil, container.NewHBox(ferma, esporta, segui, leggi), campo(T("mr_log_origine"), origine))
+	testaOrig := container.NewBorder(nil, nil, nil, aCapo(ferma, esporta, segui, leggi), campo(T("mr_log_origine"), origine))
 	filtri := container.NewVBox(
 		rigaJournal, rigaFile, rigaSistema,
-		container.NewGridWithColumns(3, campo(T("mr_log_priorita"), prio), campo(T("mr_log_periodo"), periodo), campo(T("mr_log_righe_max"), massimo)),
-		container.NewGridWithColumns(2,
-			campo(T("mr_log_contiene"), container.NewBorder(nil, nil, nil, container.NewHBox(regex, maiusc), contiene)),
+		grigliaColonne(3, campo(T("mr_log_priorita"), prio), campo(T("mr_log_periodo"), periodo), campo(T("mr_log_righe_max"), massimo)),
+		grigliaColonne(2,
+			campo(T("mr_log_contiene"), container.NewBorder(nil, nil, nil, aCapo(regex, maiusc), contiene)),
 			campo(T("mr_log_escludi"), escludi)),
-		container.NewGridWithColumns(2, campo(T("mr_log_programma"), programma), campo(T("mr_log_host"), host)),
+		grigliaColonne(2, campo(T("mr_log_programma"), programma), campo(T("mr_log_host"), host)),
 	)
 	avanzate := widget.NewAccordion(widget.NewAccordionItem(T("mr_log_filtri"), filtri))
 	avanzate.Open(0)
@@ -608,7 +608,7 @@ func dettaglioLog(e logs.Voce, filtra func(servizio, programma string)) {
 			if i >= 5 {
 				break
 			}
-			c.Add(container.NewBorder(nil, nil, cella(x, widget.MediumImportance), nil, container.NewHBox(collegamentiRisorsa(x)...)))
+			c.Add(container.NewBorder(nil, nil, cella(x, widget.MediumImportance), nil, aCapo(collegamentiRisorsa(x)...)))
 		}
 	}
 	titolo := T("mr_log_riga")

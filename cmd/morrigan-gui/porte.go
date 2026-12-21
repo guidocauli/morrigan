@@ -36,9 +36,8 @@ func paginaPorte() fyne.CanvasObject {
 	for i, p := range profili {
 		nomiProfili[i] = T("mr_profilo_" + p)
 	}
-	profilo := widget.NewRadioGroup(nomiProfili, nil)
-	profilo.Horizontal = true
-	profilo.Required = true
+	// a tendina: una fila di opzioni non va a capo e allargava la pagina
+	profilo := widget.NewSelect(nomiProfili, nil)
 	profilo.SetSelected(nomiProfili[1])
 	priv := widget.NewCheck(T("mr_con_privilegi"), nil)
 	aiuto := paragrafo("", "placeholder")
@@ -78,11 +77,12 @@ func paginaPorte() fyne.CanvasObject {
 	})
 	bersaglio.OnSubmitted = func(string) { scansiona.OnTapped() }
 
-	riga1 := container.NewGridWithColumns(3,
+	riga1 := grigliaColonne(4,
 		campo(T("mr_bersaglio"), bersaglio),
 		campo(T("mr_dall_inventario"), inventario),
-		campo(T("mr_porte_opz"), porte))
-	riga2 := container.NewBorder(nil, nil, titoletto(T("mr_profilo")), container.NewHBox(priv, scansiona), profilo)
+		campo(T("mr_porte_opz"), porte),
+		campo(T("mr_profilo"), profilo))
+	riga2 := container.NewBorder(nil, nil, nil, aCapo(priv, scansiona))
 
 	sintesi := paragrafo("", "placeholder")
 	copiaTutto := widget.NewButtonWithIcon(T("mr_copia_tutto"), theme.ContentCopyIcon(), nil)
@@ -212,6 +212,9 @@ func paginaPorte() fyne.CanvasObject {
 			}
 		}
 		ultimo = chiave
+		// con i risultati la spiegazione del profilo si toglie (lascia posto
+		// alla tabella); torna quando si cambia profilo o privilegi
+		aiuto.Hide()
 		elenco.Objects = nil
 		aperte := map[string]bool{}
 		nuoviHost := map[string]bool{}
@@ -312,7 +315,7 @@ func paginaPorte() fyne.CanvasObject {
 			widget.NewSeparator(), classifica(T("mr_porte_per_os"), ordinaConti(perOS), 10),
 		}
 		if pubblici {
-			stat.Add(container.NewHBox(pulsanteLieve(T("mr_geo_mostra_mappa"), func() { mostraSullaMappa(audit.KindPorts) })))
+			stat.Add(aCapo(pulsanteLieve(T("mr_geo_mostra_mappa"), func() { mostraSullaMappa(audit.KindPorts) })))
 		}
 		stat.Refresh()
 		_ = ch
@@ -392,7 +395,6 @@ func schedaHost(h audit.Host, nuovo bool, aperte map[string]bool) fyne.CanvasObj
 	}
 	tit := testo(h.Address, cAccento, 16)
 	tit.TextStyle.Bold = true
-	altri := testo(strings.Join(nomi, "  "), cTesto, 0)
 	segno := testo("", cCritico, 0)
 	if nuovo {
 		segno.Text = T("mr_nuovo")
@@ -409,9 +411,14 @@ func schedaHost(h audit.Host, nuovo bool, aperte map[string]bool) fyne.CanvasObj
 	copiaHost := widget.NewButtonWithIcon(T("mr_copia_host"), theme.ContentCopyIcon(), nil)
 	copiaHost.Importance = widget.LowImportance
 	copiaHost.OnTapped = func() { copiaTesto(copiaHost, audit.HostText(h)) }
-	box := container.NewVBox(container.NewBorder(nil, nil, container.NewHBox(tit, altri, segno), container.NewHBox(copiaHost, altro)))
+	// indirizzo e pulsanti in testa; nomi e dettagli (anche lunghi) sotto,
+	// a capo
+	box := container.NewVBox(container.NewBorder(nil, nil, aCapo(tit, segno), aCapo(copiaHost, altro)))
+	if len(nomi) > 0 {
+		box.Add(paragrafo(strings.Join(nomi, "  "), theme.ColorNameForeground))
+	}
 	if len(det) > 0 {
-		box.Add(testo(strings.Join(det, " · "), cTestoDim, 11))
+		box.Add(paragrafo(strings.Join(det, " · "), theme.ColorNamePlaceHolder))
 	}
 	for _, n := range h.Notes {
 		box.Add(rigaRilievo(n))
@@ -547,16 +554,13 @@ func scriptPorta(s map[string]string) fyne.CanvasObject {
 		tit := testo(k, cAccento, 12)
 		tit.TextStyle.Bold = true
 		corpo.Add(container.NewBorder(nil, nil, nil, bottoneCopia(func() string { return blocco }), tit))
-		r := widget.NewRichText(&widget.TextSegment{Text: strings.Join(righe, "\n"),
-			Style: widget.RichTextStyle{TextStyle: fyne.TextStyle{Monospace: true}, ColorName: theme.ColorNamePlaceHolder}})
-		r.Wrapping = fyne.TextWrapBreak
-		corpo.Add(r)
+		corpo.Add(testoMono(strings.Join(righe, "\n")))
 	}
 	if len(nomi) > 1 {
 		copiaTutti := widget.NewButtonWithIcon(T("mr_copia_script"), theme.ContentCopyIcon(), nil)
 		copiaTutti.Importance = widget.LowImportance
 		copiaTutti.OnTapped = func() { copiaTesto(copiaTutti, strings.TrimRight(tutto, "\n")) }
-		corpo.Objects = append([]fyne.CanvasObject{container.NewHBox(copiaTutti)}, corpo.Objects...)
+		corpo.Objects = append([]fyne.CanvasObject{aCapo(copiaTutti)}, corpo.Objects...)
 	}
 	return widget.NewAccordion(widget.NewAccordionItem("NSE · "+strings.Join(nomi, ", "), corpo))
 }
