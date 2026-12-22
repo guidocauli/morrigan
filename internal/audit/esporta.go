@@ -1,7 +1,8 @@
 // Morrigan — Guido Cauli <guido.cauli@gmail.com> — Licenza GPL-3.0
 //
 // Esportazione dell'elenco dei dispositivi (scoperta della rete) e degli host
-// (scan delle porte) in testo, Markdown, CSV, TSV, JSON e HTML. Le
+// (scan delle porte) in testo, Markdown, CSV, TSV, JSON e HTML, e per
+// Remmina, Monarch e RexDesk (connessioni.go). Le
 // intestazioni e i tipi di dispositivo seguono la lingua di Morrigan; il
 // JSON usa i nomi dei campi (per altri programmi).
 
@@ -22,10 +23,33 @@ import (
 )
 
 // FormatiEsportazione: le estensioni accettate, nell'ordine dei menu
-var FormatiEsportazione = []string{"txt", "md", "csv", "tsv", "json", "html"}
+var FormatiEsportazione = []string{"txt", "md", "csv", "tsv", "json", "html", "remmina", "monarch", "rexdesk"}
+
+// EstensioneFormato: l'estensione del file di un formato (Remmina: un
+// archivio di profili; Monarch: voci di hosts.toml; RexDesk: .rexdesk.json)
+func EstensioneFormato(f string) string {
+	switch f {
+	case "remmina":
+		return ".zip"
+	case "monarch":
+		return ".toml"
+	case "rexdesk":
+		return ".rexdesk.json"
+	}
+	return "." + f
+}
 
 // FormatoDa: il formato dall'estensione di un file ("" se non è tra quelli noti)
 func FormatoDa(percorso string) string {
+	l := strings.ToLower(percorso)
+	switch {
+	case strings.HasSuffix(l, ".rexdesk.json"):
+		return "rexdesk"
+	case strings.HasSuffix(l, ".toml"):
+		return "monarch"
+	case strings.HasSuffix(l, ".remmina.zip") || strings.HasSuffix(l, ".zip"):
+		return "remmina"
+	}
 	e := strings.ToLower(strings.TrimPrefix(filepath.Ext(percorso), "."))
 	switch e {
 	case "markdown":
@@ -36,7 +60,7 @@ func FormatoDa(percorso string) string {
 		e = "txt"
 	}
 	for _, f := range FormatiEsportazione {
-		if f == e {
+		if f == e && f != "remmina" && f != "monarch" && f != "rexdesk" {
 			return e
 		}
 	}
@@ -123,6 +147,14 @@ func Esporta(s *Scan, formato string) ([]byte, error) {
 		t = tabellaHost(s)
 	default:
 		return nil, i18n.Errorf("nothing to export in a %s scan", s.Kind)
+	}
+	switch formato {
+	case "remmina":
+		return zipRemmina(s)
+	case "monarch":
+		return esportaMonarch(s), nil
+	case "rexdesk":
+		return esportaRexDesk(s)
 	}
 	sotto := i18n.T("ui.mr_esp_sotto", s.Started.Format("2006-01-02 15:04"), s.Machine, len(t.righe))
 	switch formato {

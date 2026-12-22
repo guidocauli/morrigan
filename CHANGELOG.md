@@ -2,6 +2,15 @@
 
 ## In sviluppo
 
+### Esportazione per Remmina, Monarch e RexDesk
+- *Esporta…* (Rete, Porte) apre un menu dei formati; oltre a testo,
+  Markdown, CSV, TSV, JSON e HTML: profili di Remmina (nella cartella di
+  Remmina o in un .zip), voci di hosts.toml per l'inventario di Monarch e
+  Core:WM, esportazione di RexDesk (.rexdesk.json). Anche
+  `morrigan list ID --format remmina|monarch|rexdesk`.
+- Connessioni dalle porte aperte e dai servizi mDNS; senza, dal tipo e dal
+  sistema. Gruppi Morrigan › rete; nomi ripetuti resi unici.
+
 ### Un solo comando, `morrigan`
 - `morrigan` senza argomenti apre l'interfaccia grafica (in una sessione
   grafica), con un comando lavora dalla riga di comando; `morrigan gui`

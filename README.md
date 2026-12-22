@@ -143,8 +143,27 @@ risposte valgono solo dagli indirizzi della rete scansionata; il giro dura
 circa 3 secondi.
 
 L'elenco dei dispositivi (Rete) e quello degli host (Porte) si esportano con
-*Esporta…* o `morrigan list ID` in testo, Markdown, CSV, TSV, JSON e HTML; il
-formato si sceglie con l'estensione del file. Nel CSV i campi che
+*Esporta…* (un menu sceglie il formato) o `morrigan list ID --format F
+[-o FILE]` in testo, Markdown, CSV, TSV, JSON e HTML, e come connessioni:
+
+- **Remmina**: un profilo `.remmina` per connessione SSH, RDP o VNC, nel
+  gruppo Morrigan › rete; *Esporta…* chiede la cartella e propone quella di
+  Remmina (`~/.local/share/remmina`, anche Flatpak e Snap), dove i profili
+  compaiono subito. `morrigan list ID --format remmina -o CARTELLA` li scrive
+  lì, con un file `.zip` li mette in un archivio. Esportare di nuovo aggiorna
+  gli stessi profili.
+- **Monarch / Core:WM**: voci `[host."nome"]` di `hosts.toml` per tutti i
+  dispositivi, con indirizzo, protocollo (ssh, https, http, ftp) e porta,
+  tipo, gruppo `morrigan` e note (marca, modello, sistema, MAC, servizi
+  trovati), da aggiungere a `~/.config/corewm/hosts.toml`.
+- **RexDesk**: un file `.rexdesk.json` nel formato di esportazione di
+  RexDesk (*Importa*), con le connessioni SSH, RDP e VNC nel gruppo
+  Morrigan › rete. RexDesk importa anche la cartella dei profili di Remmina.
+
+Le connessioni vengono dai servizi trovati (porte aperte dello scan delle
+porte, servizi annunciati via mDNS); senza servizi noti dal tipo e dal
+sistema (Windows: RDP; computer, server, router, NAS, Linux: SSH). Utenti e
+password non ci sono: li chiedono i client. Nel CSV i campi che
 comincerebbero con `=`, `+`, `-` o `@` hanno un apostrofo davanti (niente
 formule nei fogli di calcolo da nomi che vengono dalla rete).
 

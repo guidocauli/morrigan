@@ -24,7 +24,7 @@ import (
 	"github.com/guidocauli/morrigan/internal/paths"
 )
 
-const auditForm = "networks|tools | deps [--all] | " + usoIncarichi + " | " + usoRilievi + " | " + usoDifesa + " | arp [NETWORK] [--no-identify] [--deep] | scan TARGET... [--profile discovery|quick|full|footprint|vuln] [--ports P] [--no-cve] | local | [--priv] [--follow] | cve ID [--refresh] [--follow] | cve-key [KEY|--remove] | history | show ID | delete ID | report ID [--html|--json-report] [-o FILE] | list ID [--format txt|md|csv|tsv|json|html] [-o FILE] | known [MAC NAME|--remove MAC] | schedules | schedule-add KIND TARGET --every MIN [--profile P] [--ports P] [--no-notify] | schedule-set ID enabled|notify true|false | schedule-del ID | run-scheduled [ID] | timer [status|install|remove]"
+const auditForm = "networks|tools | deps [--all] | " + usoIncarichi + " | " + usoRilievi + " | " + usoDifesa + " | arp [NETWORK] [--no-identify] [--deep] | scan TARGET... [--profile discovery|quick|full|footprint|vuln] [--ports P] [--no-cve] | local | [--priv] [--follow] | cve ID [--refresh] [--follow] | cve-key [KEY|--remove] | history | show ID | delete ID | report ID [--html|--json-report] [-o FILE] | list ID [--format txt|md|csv|tsv|json|html|remmina|monarch|rexdesk] [-o FILE|DIR] | known [MAC NAME|--remove MAC] | schedules | schedule-add KIND TARGET --every MIN [--profile P] [--ports P] [--no-notify] | schedule-set ID enabled|notify true|false | schedule-del ID | run-scheduled [ID] | timer [status|install|remove]"
 
 func cmdAudit(dir string, args []string) error {
 	if len(args) > 0 {
@@ -197,6 +197,18 @@ func cmdAudit(dir string, args []string) error {
 		}
 		if f == "" {
 			f = "txt"
+		}
+		// Remmina in una cartella: i profili uno per file (in quella di
+		// Remmina compaiono subito)
+		if strings.EqualFold(f, "remmina") && uscita != "" && uscita != "-" {
+			if st, err := os.Stat(uscita); err == nil && st.IsDir() {
+				n, err := audit.ScriviRemmina(s, uscita)
+				if err != nil {
+					return err
+				}
+				fmt.Println(i18n.T("ui.mr_esp_remmina_scritti", n, uscita))
+				return nil
+			}
 		}
 		b, err := audit.Esporta(s, strings.ToLower(f))
 		if err != nil {
