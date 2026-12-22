@@ -10,6 +10,8 @@
 package main
 
 import (
+	"time"
+
 	"fyne.io/fyne/v2"
 	"fyne.io/fyne/v2/container"
 	"fyne.io/fyne/v2/theme"
@@ -215,4 +217,53 @@ func griglia(max int, colMin float32, o ...fyne.CanvasObject) *fyne.Container {
 // larghe almeno 160).
 func grigliaColonne(n int, o ...fyne.CanvasObject) *fyne.Container {
 	return griglia(n, 160, o...)
+}
+
+// --- riallineamento dopo un cambio di misura della finestra ---------------------
+//
+// All'avvio (e quando il window manager tiling cambia la tessera) Fyne
+// riceve la misura vera della finestra dopo aver disposto il contenuto a
+// un'altra: i testi a capo e le righe adattive tengono le altezze calcolate
+// per la larghezza vecchia e le parti si sovrappongono finché un altro
+// ridimensionamento non le rifà. Qui, poco dopo ogni cambio di misura (uno
+// solo per raffica), si rinfresca tutto il contenuto: un secondo giro di
+// disposizione con la larghezza giusta. Niente lavoro a misura ferma.
+
+type riallineaLayout struct {
+	ultima fyne.Size
+	timer  *time.Timer
+}
+
+func (l *riallineaLayout) MinSize(o []fyne.CanvasObject) fyne.Size {
+	var m fyne.Size
+	for _, x := range o {
+		m = m.Max(x.MinSize())
+	}
+	return m
+}
+
+func (l *riallineaLayout) Layout(o []fyne.CanvasObject, dim fyne.Size) {
+	for _, x := range o {
+		x.Move(fyne.NewPos(0, 0))
+		x.Resize(dim)
+	}
+	if dim == l.ultima || dim.Width <= 0 {
+		return
+	}
+	l.ultima = dim
+	if l.timer != nil {
+		l.timer.Stop()
+	}
+	l.timer = time.AfterFunc(150*time.Millisecond, func() {
+		fyne.Do(func() {
+			for _, x := range o {
+				x.Refresh()
+			}
+		})
+	})
+}
+
+// riallinea: il contenuto della finestra, rinfrescato dopo i cambi di misura
+func riallinea(c fyne.CanvasObject) *fyne.Container {
+	return container.New(&riallineaLayout{}, c)
 }

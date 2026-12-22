@@ -2,6 +2,14 @@
 
 ## In sviluppo
 
+### Misura giusta fin dall'avvio
+- All'avvio in un window manager tiling (Core:WM, Sway…) Fyne riceveva la
+  misura della tessera dopo aver disposto il contenuto alla sua: testi a
+  capo e righe adattive si sovrapponevano finché non si ridimensionava la
+  finestra. Ora, poco dopo ogni cambio di misura, il contenuto si dispone di
+  nuovo con la larghezza giusta (una volta per raffica, niente lavoro a
+  misura ferma).
+
 ### Esportazione per Remmina, Monarch e RexDesk
 - *Esporta…* (Rete, Porte) apre un menu dei formati; oltre a testo,
   Markdown, CSV, TSV, JSON e HTML: profili di Remmina (nella cartella di

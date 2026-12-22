@@ -104,7 +104,7 @@ func main() {
 	w := a.NewWindow("Morrigan")
 	st.win = w
 	w.SetIcon(risorsaIcona)
-	w.SetContent(finestra(azione, bersaglio))
+	w.SetContent(riallinea(finestra(azione, bersaglio)))
 	nav.tasti(w.Canvas())
 	w.Resize(fyne.NewSize(1180, 760))
 	st.caricaBase()
