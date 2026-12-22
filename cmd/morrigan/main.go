@@ -1,9 +1,15 @@
 // Morrigan — l'auditor di sicurezza: scoperta della LAN, port scan, audit
 // della macchina, CVE, storico con i cambiamenti, report, scan programmati.
 //
+//	morrigan                         l'interfaccia grafica (se c'è uno schermo)
 //	morrigan [--json] [--lang CODICE] COMANDO [ARGOMENTI]
-//	morrigan gui                     l'interfaccia grafica (morrigan-gui)
+//	morrigan gui [--scan B|--arp|--local]   l'interfaccia grafica
 //	morrigan version
+//
+// Un solo comando per tutto: la parte grafica (Fyne, con cgo e le librerie
+// grafiche) è un eseguibile a parte, morrigan-gui, che si installa fuori dal
+// PATH (lib/morrigan/) e si avvia da qui; così sui server senza grafica la
+// riga di comando resta un programma statico che non chiede librerie.
 //
 // Morrigan — Guido Cauli <guido.cauli@gmail.com> — Licenza GPL-3.0
 package main
@@ -66,6 +72,10 @@ fatto:
 	paths.ImportFromCoreWM()
 	engage.Install()
 	blue.Install()
+	// senza comando: la finestra, se c'è uno schermo e la parte grafica
+	if len(args) == 0 && schermo() && trovaGUI() != "" {
+		args = []string{"gui"}
+	}
 	if err := run(dir, args); err != nil {
 		fmt.Fprintln(os.Stderr, "morrigan: "+err.Error())
 		os.Exit(1)
@@ -118,21 +128,52 @@ func run(dir string, args []string) error {
 	return cmdAudit(dir, args)
 }
 
-// avviaGUI lancia morrigan-gui (accanto a questo eseguibile o nel PATH).
-func avviaGUI(args []string) error {
+// trovaGUI: la parte grafica, accanto a questo eseguibile (pacchetti di
+// release, Windows), in ../lib/morrigan o ../libexec/morrigan (installazione
+// Unix), altrimenti nel PATH (installazioni vecchie); "" se non c'è.
+func trovaGUI() string {
 	nome := "morrigan-gui"
 	if runtime.GOOS == "windows" {
 		nome += ".exe"
 	}
-	p := nome
 	if exe, err := os.Executable(); err == nil {
-		if q := filepath.Join(filepath.Dir(exe), nome); fileEsiste(q) {
-			p = q
+		if r, err := filepath.EvalSymlinks(exe); err == nil {
+			exe = r
+		}
+		d := filepath.Dir(exe)
+		for _, q := range []string{
+			filepath.Join(d, nome),
+			filepath.Join(d, "..", "lib", "morrigan", nome),
+			filepath.Join(d, "..", "libexec", "morrigan", nome),
+		} {
+			if fileEsiste(q) {
+				return filepath.Clean(q)
+			}
 		}
 	}
-	c := exec.Command(p, args...)
-	c.Stdin, c.Stdout, c.Stderr = os.Stdin, os.Stdout, os.Stderr
-	return c.Run()
+	if p, err := exec.LookPath(nome); err == nil {
+		return p
+	}
+	return ""
+}
+
+// schermo: c'è una sessione grafica in cui aprire la finestra (su Windows e
+// macOS sempre; altrove serve Wayland o X11).
+func schermo() bool {
+	switch runtime.GOOS {
+	case "windows", "darwin":
+		return true
+	}
+	return os.Getenv("WAYLAND_DISPLAY") != "" || os.Getenv("DISPLAY") != ""
+}
+
+// avviaGUI apre l'interfaccia grafica con gli argomenti dati.
+func avviaGUI(args []string) error {
+	p := trovaGUI()
+	if p == "" {
+		return i18n.E("cli.no_gui")
+	}
+	return eseguiGUI(p, args)
 }
 
 func fileEsiste(p string) bool {

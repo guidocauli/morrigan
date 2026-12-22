@@ -47,7 +47,9 @@ func paginaRete() fyne.CanvasObject {
 		st.avvia(audit.Options{Kind: audit.KindARP, Target: reti[i].CIDR, Privileged: priv.Checked,
 			NoIdentify: !identifica.Checked, DeepIdentify: profondo.Checked})
 	})
-	comandi := container.NewVBox(container.NewBorder(nil, nil, nil, aCapo(priv, scansiona), scelta), aCapo(identifica, profondo))
+	// la rete su una riga a sé (il suo testo non si sovrappone alle caselle
+	// nelle finestre strette), sotto le opzioni una per riga e il pulsante
+	comandi := container.NewVBox(scelta, priv, identifica, profondo, container.NewHBox(scansiona))
 
 	sintesi := paragrafo("", "placeholder")
 	rigaSintesi := container.NewBorder(nil, nil, nil, bottoneEsporta(audit.KindARP, "morrigan-rete"), sintesi)

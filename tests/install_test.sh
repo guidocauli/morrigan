@@ -190,7 +190,7 @@ contiene "$T/u" "https://go.dev/dl/go1.25.0.linux-" "Go vecchio: scarica la vers
 PK=$T/pacchetto
 mkdir -p "$PK"
 cp "$INST" "$PK/install.sh"
-cp packaging/io.github.guidocauli.morrigan.desktop packaging/morrigan.svg "$PK/"
+cp packaging/io.github.guidocauli.morrigan.desktop packaging/morrigan.svg packaging/morrigan.png "$PK/"
 # programmi finti di questo sistema (rispondono a version)
 for b in morrigan morrigan-gui; do
 	printf '#!/bin/sh\necho "{\\"version\\":\\"9.9.9\\"}"\n' >"$PK/$b"
@@ -205,7 +205,9 @@ manca "$T/u" "go.dev/dl" "pacchetto: niente Go"
 installazioni "$T/r"
 contiene "$T/r.ins" "libxkbcommon0" "pacchetto: librerie della GUI (apt)"
 manca "$T/r.ins" "golang-go" "pacchetto: niente dipendenze di compilazione"
-if [ -x "$T/casa/.local/bin/morrigan-gui" ] && [ -f "$T/casa/.local/share/applications/io.github.guidocauli.morrigan.desktop" ]; then
+if [ -x "$T/casa/.local/bin/morrigan" ] && [ -x "$T/casa/.local/lib/morrigan/morrigan-gui" ] && [ ! -e "$T/casa/.local/bin/morrigan-gui" ] \
+	&& [ -f "$T/casa/.local/share/applications/io.github.guidocauli.morrigan.desktop" ] \
+	&& [ -f "$T/casa/.local/share/icons/hicolor/256x256/apps/io.github.guidocauli.morrigan.png" ]; then
 	passa "pacchetto: installati programmi e voce di menu"
 else
 	fallisce "pacchetto: installati programmi e voce di menu" "$(cat "$T/u")"
@@ -225,10 +227,14 @@ if [ "$COSTRUISCI" = 1 ]; then
 		sh "$INST" --yes --lang en --no-deps --prefix "$P" --timer >"$T/u" 2>&1
 	s=$?
 	if [ "$s" = 0 ]; then passa "installazione: uscita 0"; else fallisce "installazione: uscita $s" "$(cat "$T/u")"; fi
-	for f in bin/morrigan bin/morrigan-gui share/applications/io.github.guidocauli.morrigan.desktop share/icons/hicolor/scalable/apps/morrigan.svg; do
+	for f in bin/morrigan lib/morrigan/morrigan-gui share/applications/io.github.guidocauli.morrigan.desktop share/icons/hicolor/scalable/apps/io.github.guidocauli.morrigan.svg share/icons/hicolor/256x256/apps/io.github.guidocauli.morrigan.png; do
 		if [ -e "$P/$f" ]; then passa "installato $f"; else fallisce "installato $f" "$(cat "$T/u")"; fi
 	done
-	contiene "$P/share/applications/io.github.guidocauli.morrigan.desktop" "Exec=$P/bin/morrigan-gui" ".desktop: Exec con il percorso installato"
+	contiene "$P/share/applications/io.github.guidocauli.morrigan.desktop" "Exec=$P/bin/morrigan gui" ".desktop: Exec con il percorso installato"
+	contiene "$P/share/applications/io.github.guidocauli.morrigan.desktop" "Icon=io.github.guidocauli.morrigan" ".desktop: icona con il nome dell'app"
+	if grep -qxF "TryExec=$P/bin/morrigan" "$P/share/applications/io.github.guidocauli.morrigan.desktop"; then passa ".desktop: TryExec sul comando installato"
+	else fallisce ".desktop: TryExec sul comando installato" "$(cat "$P/share/applications/io.github.guidocauli.morrigan.desktop")"; fi
+	if [ -e "$P/bin/morrigan-gui" ]; then fallisce "un solo comando nel PATH" "$(ls "$P/bin")"; else passa "un solo comando nel PATH"; fi
 	"$P/bin/morrigan" version >"$T/v" 2>&1
 	contiene "$T/v" "morrigan " "il binario installato parte"
 	if [ "$(id -u)" = 0 ]; then
@@ -237,7 +243,7 @@ if [ "$COSTRUISCI" = 1 ]; then
 		contiene "$T/u" "timer install" "--timer: installa il timer"
 	fi
 	HOME=$T/casa sh "$INST" --yes --lang en --prefix "$P" --uninstall >"$T/u" 2>&1
-	for f in bin/morrigan bin/morrigan-gui share/applications/io.github.guidocauli.morrigan.desktop; do
+	for f in bin/morrigan lib/morrigan share/applications/io.github.guidocauli.morrigan.desktop share/icons/hicolor/scalable/apps/io.github.guidocauli.morrigan.svg; do
 		if [ -e "$P/$f" ]; then fallisce "disinstallato $f" "$(cat "$T/u")"; else passa "disinstallato $f"; fi
 	done
 	contiene "$T/u" "Morrigan removed" "disinstallazione: messaggio"

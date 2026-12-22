@@ -11,8 +11,14 @@ Core:WM, ora è un programma indipendente.
 
 ## Interfaccia grafica
 
-    morrigan-gui [--lang it|en] [--scan BERSAGLIO | --arp | --local]
-    morrigan gui                (la stessa, dalla riga di comando)
+    morrigan                    apre la finestra (in una sessione grafica)
+    morrigan gui [--lang it|en] [--scan BERSAGLIO | --arp | --local]
+
+Un solo comando, `morrigan`: senza argomenti apre l'interfaccia grafica, con
+un comando lavora dalla riga di comando. La parte grafica è un eseguibile a
+sé (`morrigan-gui`, installato fuori dal PATH in `lib/morrigan/`), così sui
+server senza grafica `morrigan` resta un programma statico che non chiede
+librerie grafiche.
 
 Le sezioni sono in sei gruppi:
 
@@ -182,8 +188,9 @@ Dai pacchetti di una release (github.com/guidocauli/morrigan/releases):
     altri sistemi   estrai l'archivio del sistema e lancia l'installatore che contiene
 
 I pacchetti delle distribuzioni portano con sé le dipendenze: `morrigan`
-dipende da nmap e consiglia arp-scan, polkit e libnotify; `morrigan-gui`
-dipende da `morrigan` e dalle librerie grafiche. Negli archivi .tar.gz e .zip
+dipende da nmap e consiglia arp-scan, polkit e libnotify; il pacchetto
+`morrigan-gui` aggiunge la parte grafica (in /usr/lib/morrigan) e dipende da
+`morrigan` e dalle librerie grafiche. Negli archivi .tar.gz e .zip
 l'installatore trova i programmi già compilati accanto a sé: installa solo
 le dipendenze per usarli, niente Go né compilatore.
 

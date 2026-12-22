@@ -72,7 +72,7 @@ t_it() {
 	app_mac) echo 'App: %s' ;;
 	timer) echo 'Timer degli scan programmati' ;;
 	timer_root) echo 'Il timer è per utente: lancia «morrigan timer install» come utente normale' ;;
-	fatto) echo 'Fatto. Avvia «morrigan-gui» o cerca Morrigan nel menu delle applicazioni.' ;;
+	fatto) echo 'Fatto. Avvia «morrigan» o cerca Morrigan nel menu delle applicazioni.' ;;
 	fatto_cli) echo 'Fatto. Prova «morrigan help».' ;;
 	fatto_run) echo 'Dipendenze installate.' ;;
 	path) echo 'Aggiungi %s al PATH per usare i comandi da terminale' ;;
@@ -126,7 +126,7 @@ t_en() {
 	app_mac) echo 'App: %s' ;;
 	timer) echo 'Scheduled scans timer' ;;
 	timer_root) echo 'The timer is per user: run "morrigan timer install" as a normal user' ;;
-	fatto) echo 'Done. Start "morrigan-gui" or look for Morrigan in the applications menu.' ;;
+	fatto) echo 'Done. Start "morrigan" or look for Morrigan in the applications menu.' ;;
 	fatto_cli) echo 'Done. Try "morrigan help".' ;;
 	fatto_run) echo 'Dependencies installed.' ;;
 	path) echo 'Add %s to PATH to use the commands from a terminal' ;;
@@ -338,9 +338,11 @@ disinstalla() {
 	if [ "$(id -u)" != 0 ] && [ -x "$PREFIX/bin/morrigan" ]; then
 		esegui "$PREFIX/bin/morrigan" timer remove || true
 	fi
-	for f in bin/morrigan bin/morrigan-gui share/applications/io.github.guidocauli.morrigan.desktop share/applications/morrigan.desktop share/icons/hicolor/scalable/apps/morrigan.svg; do
+	for f in bin/morrigan bin/morrigan-gui lib/morrigan/morrigan-gui share/applications/io.github.guidocauli.morrigan.desktop share/applications/morrigan.desktop \
+		share/icons/hicolor/scalable/apps/morrigan.svg share/icons/hicolor/scalable/apps/io.github.guidocauli.morrigan.svg share/icons/hicolor/256x256/apps/io.github.guidocauli.morrigan.png; do
 		[ -e "$PREFIX/$f" ] && in_prefisso rm -f "$PREFIX/$f"
 	done
+	[ -d "$PREFIX/lib/morrigan" ] && in_prefisso rmdir "$PREFIX/lib/morrigan" 2>/dev/null || true
 	if [ "$GOOS" = darwin ]; then
 		for a in "$HOME/Applications/Morrigan.app" /Applications/Morrigan.app; do
 			[ -d "$a" ] && { esegui rm -rf "$a" 2>/dev/null || come_root rm -rf "$a"; }
@@ -703,7 +705,13 @@ passo installa_in "$PREFIX"
 in_prefisso mkdir -p "$PREFIX/bin"
 in_prefisso install -m 755 "$OUT/morrigan" "$PREFIX/bin/morrigan"
 if [ "$GUI" = 1 ]; then
-	in_prefisso install -m 755 "$OUT/morrigan-gui" "$PREFIX/bin/morrigan-gui"
+	# la parte grafica fuori dal PATH: si avvia con «morrigan» (o «morrigan gui»)
+	in_prefisso mkdir -p "$PREFIX/lib/morrigan"
+	in_prefisso install -m 755 "$OUT/morrigan-gui" "$PREFIX/lib/morrigan/morrigan-gui"
+	# le installazioni vecchie la mettevano in bin/, con la sua icona
+	for f in bin/morrigan-gui share/icons/hicolor/scalable/apps/morrigan.svg; do
+		[ -e "$PREFIX/$f" ] && in_prefisso rm -f "$PREFIX/$f"
+	done
 	if [ "$GOOS" = darwin ]; then
 		# un pacchetto .app minimo che lancia morrigan-gui
 		if [ "$UTENTE" = 1 ] || [ ! -w /Applications ]; then app=$HOME/Applications/Morrigan.app; else app=/Applications/Morrigan.app; fi
@@ -733,11 +741,15 @@ EOF
 	else
 		# voce di menu e icona (freedesktop)
 		desk=$(mktemp)
-		sed "s|^Exec=morrigan-gui|Exec=$PREFIX/bin/morrigan-gui|; s|^TryExec=morrigan-gui|TryExec=$PREFIX/bin/morrigan-gui|" \
+		sed "s|^Exec=morrigan |Exec=$PREFIX/bin/morrigan |; s|^TryExec=morrigan$|TryExec=$PREFIX/bin/morrigan|" \
 			"$RIS/io.github.guidocauli.morrigan.desktop" >"$desk"
-		in_prefisso mkdir -p "$PREFIX/share/applications" "$PREFIX/share/icons/hicolor/scalable/apps"
+		# l'icona con il nome dell'app (io.github.guidocauli.morrigan), come
+		# vuole freedesktop: nessun tema di icone la copre con una sua
+		ICO=share/icons/hicolor
+		in_prefisso mkdir -p "$PREFIX/share/applications" "$PREFIX/$ICO/scalable/apps" "$PREFIX/$ICO/256x256/apps"
 		in_prefisso install -m 644 "$desk" "$PREFIX/share/applications/io.github.guidocauli.morrigan.desktop"
-		in_prefisso install -m 644 "$RIS/morrigan.svg" "$PREFIX/share/icons/hicolor/scalable/apps/morrigan.svg"
+		in_prefisso install -m 644 "$RIS/morrigan.svg" "$PREFIX/$ICO/scalable/apps/io.github.guidocauli.morrigan.svg"
+		[ -f "$RIS/morrigan.png" ] && in_prefisso install -m 644 "$RIS/morrigan.png" "$PREFIX/$ICO/256x256/apps/io.github.guidocauli.morrigan.png"
 		rm -f "$desk"
 		if command -v update-desktop-database >/dev/null 2>&1; then
 			in_prefisso update-desktop-database -q "$PREFIX/share/applications" 2>/dev/null || true

@@ -5,6 +5,7 @@
 name = "Italiano"
 
 [cli]
+no_gui = "La parte grafica di Morrigan non è installata (reinstalla senza --no-gui)"
 form = "uso: morrigan %s"
 
 [ui]
@@ -33,8 +34,8 @@ mr_spariti = "Non più presenti: %s"
 mr_produttore = "PRODUTTORE"
 mr_nome = "NOME"
 mr_mac_casuale = "MAC locale (casuale)"
-mr_identifica = "Identifica i dispositivi (mDNS, UPnP, NetBIOS, DNS)"
-mr_identifica_os = "Rileva il sistema con nmap (più lento)"
+mr_identifica = "Identifica i dispositivi"
+mr_identifica_os = "Sistema con nmap -O"
 mr_esporta_elenco = "Esporta…"
 mr_esp_fmt_txt = "Testo"
 mr_esp_fmt_md = "Markdown"

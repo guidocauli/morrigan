@@ -50,7 +50,7 @@ if [ "$os" != windows ] && command -v x86_64-w64-mingw32-gcc >/dev/null; then
 fi
 
 # pacchetti: un archivio per sistema e architettura, senza versione nel nome
-cp packaging/io.github.guidocauli.morrigan.desktop packaging/morrigan.svg dist/linux-amd64/ 2>/dev/null || true
+cp packaging/io.github.guidocauli.morrigan.desktop packaging/morrigan.svg packaging/morrigan.png dist/linux-amd64/ 2>/dev/null || true
 cd dist
 for d in */; do
 	d=${d%/}

@@ -2,6 +2,16 @@
 
 ## In sviluppo
 
+### Un solo comando, `morrigan`
+- `morrigan` senza argomenti apre l'interfaccia grafica (in una sessione
+  grafica), con un comando lavora dalla riga di comando; `morrigan gui`
+  resta. La parte grafica va in `lib/morrigan/morrigan-gui`, fuori dal
+  PATH: l'installazione toglie la vecchia `bin/morrigan-gui`.
+- Voce di menu e icona con il nome dell'app (`io.github.guidocauli.morrigan`,
+  vettoriale e 256×256): nessun tema di icone la copre.
+- Rete: la scelta della rete su una riga a sé e le opzioni una per riga, il
+  testo non si sovrappone più nelle finestre strette.
+
 ### Rete: dispositivi identificati, elenco esportabile
 - Dopo la scoperta, ogni dispositivo viene identificato da mDNS/DNS-SD,
   SSDP/UPnP, NetBIOS e DNS inverso (e con i privilegi, a scelta, da

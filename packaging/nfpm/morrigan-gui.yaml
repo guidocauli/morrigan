@@ -15,14 +15,14 @@ description: |
   for LAN, ports, CVEs, local audit, logs, OSINT and history.
 contents:
   - src: dist/nfpm/morrigan-gui
-    dst: /usr/bin/morrigan-gui
+    dst: /usr/lib/morrigan/morrigan-gui
     file_info: { mode: 0755 }
   - src: packaging/io.github.guidocauli.morrigan.desktop
     dst: /usr/share/applications/io.github.guidocauli.morrigan.desktop
   - src: packaging/morrigan.svg
-    dst: /usr/share/icons/hicolor/scalable/apps/morrigan.svg
+    dst: /usr/share/icons/hicolor/scalable/apps/io.github.guidocauli.morrigan.svg
   - src: packaging/morrigan.png
-    dst: /usr/share/icons/hicolor/256x256/apps/morrigan.png
+    dst: /usr/share/icons/hicolor/256x256/apps/io.github.guidocauli.morrigan.png
 overrides:
   deb:
     depends:
