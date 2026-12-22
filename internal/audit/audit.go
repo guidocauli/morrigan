@@ -48,6 +48,18 @@ type Device struct {
 	Known bool   `json:"known"`
 	// Random: MAC amministrato localmente (spesso casuale: telefoni, portatili)
 	Random bool `json:"random,omitempty"`
+	// identificazione (identifica.go): nome annunciato dal dispositivo,
+	// marca, modello, sistema, tipo (TipoRouter…), gruppo di lavoro NetBIOS,
+	// servizi mDNS e da dove vengono le informazioni (mdns, upnp, ssdp,
+	// netbios, dns, nmap, gateway, nome, oui)
+	Hostname  string   `json:"hostname,omitempty"`
+	Brand     string   `json:"brand,omitempty"`
+	Model     string   `json:"model,omitempty"`
+	OS        string   `json:"os,omitempty"`
+	Type      string   `json:"type,omitempty"`
+	Workgroup string   `json:"workgroup,omitempty"`
+	Services  []string `json:"services,omitempty"`
+	Via       []string `json:"via,omitempty"`
 }
 
 // Port è una porta di un host.
@@ -86,6 +98,12 @@ type Host struct {
 	Scripts map[string]string `json:"scripts,omitempty"`
 	// Notes: l'analisi dell'host (dagli script dell'host)
 	Notes []Finding `json:"notes,omitempty"`
+	// dalla classe del sistema di nmap (-O): tipo (general purpose, router…),
+	// produttore e famiglia; Type: il tipo di dispositivo (TipoRouter…)
+	OSType   string `json:"os_type,omitempty"`
+	OSVendor string `json:"os_vendor,omitempty"`
+	OSFamily string `json:"os_family,omitempty"`
+	Type     string `json:"type,omitempty"`
 }
 
 // Finding è un risultato dell'audit locale. Il testo si ricava dalla chiave
@@ -183,14 +201,16 @@ type Scan struct {
 	Command    string    `json:"command,omitempty"`
 	// ritmo di nmap imposto dalle regole dell'incarico: pacchetti al secondo
 	// (0: senza limite) e modello di tempi (-T2…-T4; vuoto: -T4)
-	MaxRate  int       `json:"max_rate,omitempty"`
-	Timing   string    `json:"timing,omitempty"`
-	Error    string    `json:"error,omitempty"`
-	Devices  []Device  `json:"devices,omitempty"`
-	Hosts    []Host    `json:"hosts,omitempty"`
-	Findings []Finding `json:"findings,omitempty"`
-	Sockets  []Socket  `json:"sockets,omitempty"`
-	Suid     []string  `json:"suid,omitempty"`
+	MaxRate int      `json:"max_rate,omitempty"`
+	Timing  string   `json:"timing,omitempty"`
+	Error   string   `json:"error,omitempty"`
+	Devices []Device `json:"devices,omitempty"`
+	// Identified: i dispositivi sono stati identificati (marca, modello, tipo…)
+	Identified bool      `json:"identified,omitempty"`
+	Hosts      []Host    `json:"hosts,omitempty"`
+	Findings   []Finding `json:"findings,omitempty"`
+	Sockets    []Socket  `json:"sockets,omitempty"`
+	Suid       []string  `json:"suid,omitempty"`
 	// Packages: audit locale, i pacchetti dei programmi in ascolto con i CVE
 	Packages []Package `json:"packages,omitempty"`
 	// External e Access: gli scan OSINT (superficie esterna, accessi)

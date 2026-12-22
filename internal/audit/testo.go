@@ -108,6 +108,9 @@ func HostText(h Host) string {
 	if h.MAC != "" {
 		det = append(det, strings.TrimSpace(h.MAC+" "+h.Vendor))
 	}
+	if t := NomeTipo(h.Type); t != "" {
+		det = append(det, t)
+	}
 	if h.OS != "" {
 		det = append(det, h.OS)
 	}

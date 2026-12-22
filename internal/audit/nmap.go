@@ -196,6 +196,11 @@ type xRun struct {
 		OS []struct {
 			Name     string `xml:"name,attr"`
 			Accuracy int    `xml:"accuracy,attr"`
+			Class    []struct {
+				Type   string `xml:"type,attr"`
+				Vendor string `xml:"vendor,attr"`
+				Family string `xml:"osfamily,attr"`
+			} `xml:"osclass"`
 		} `xml:"os>osmatch"`
 		HostScripts []struct {
 			ID     string `xml:"id,attr"`
@@ -230,6 +235,10 @@ func ParseNmapXML(b []byte) ([]Host, error) {
 		}
 		if len(x.OS) > 0 {
 			h.OS = x.OS[0].Name
+			if c := x.OS[0].Class; len(c) > 0 {
+				h.OSType, h.OSVendor, h.OSFamily = c[0].Type, c[0].Vendor, c[0].Family
+				h.Type = tipiNmap[strings.ToLower(c[0].Type)]
+			}
 		}
 		for _, sc := range x.HostScripts {
 			if h.Scripts == nil {

@@ -92,7 +92,7 @@ func paginaPorte() fyne.CanvasObject {
 			copiaTesto(copiaTutto, audit.ReportText(s))
 		}
 	}
-	rigaSintesi := container.NewBorder(nil, nil, nil, copiaTutto, sintesi)
+	rigaSintesi := container.NewBorder(nil, nil, nil, aCapo(bottoneEsporta(audit.KindPorts, "morrigan-host"), copiaTutto), sintesi)
 	erroreScan := paragrafo("", "error")
 	chiuse := paragrafo("", "warning")
 	cveTesto := paragrafo("", "placeholder")
@@ -402,6 +402,9 @@ func schedaHost(h audit.Host, nuovo bool, aperte map[string]bool) fyne.CanvasObj
 	det := []string{}
 	if h.MAC != "" {
 		det = append(det, h.MAC+" "+h.Vendor)
+	}
+	if t := audit.NomeTipo(h.Type); t != "" {
+		det = append(det, t)
 	}
 	if h.OS != "" {
 		det = append(det, h.OS)

@@ -8,6 +8,7 @@ package audit
 import (
 	"context"
 	"errors"
+	"net"
 	"os"
 	"strings"
 	"time"
@@ -34,6 +35,10 @@ type Options struct {
 	Active  bool
 	// Accessi: da quando leggere i log (zero: gli ultimi 7 giorni)
 	Since time.Time
+	// Rete: niente identificazione dei dispositivi (mDNS, UPnP, NetBIOS,
+	// DNS); DeepIdentify: anche nmap -O (privilegi)
+	NoIdentify   bool
+	DeepIdentify bool
 }
 
 // Incarico: il controllo e la registrazione degli scan fatti dentro un
@@ -111,6 +116,14 @@ func Run(ctx context.Context, o Options) (*Scan, error) {
 			return nil, err
 		}
 		s.Devices, err = scanARP(ctx, s.Target, o.Privileged, s)
+		if err == nil && !o.NoIdentify && ctx.Err() == nil {
+			if n, ok := networkFor(s.Target); ok {
+				_, rete, _ := net.ParseCIDR(n.CIDR)
+				Identify(ctx, s.Devices, IdentifyOptions{Local: n.Address, Rete: rete, Deep: o.DeepIdentify && o.Privileged,
+					Priv: o.Privileged, Progress: o.Progress}, s)
+				s.Identified = true
+			}
+		}
 		if err == nil {
 			nameDevices(s.Devices, Known(o.Dir), inv)
 		}

@@ -18,7 +18,8 @@ Le sezioni sono in sei gruppi:
 
 - Lavoro: Incarichi (perimetro, rilievi, registro, report) e Difesa (linee
   di base, indicatori di compromissione, avvisi).
-- Rete locale: Rete (dispositivi della LAN, nuovi e spariti, produttori),
+- Rete locale: Rete (dispositivi della LAN con tipo, marca, modello e
+  sistema, nuovi e spariti, tipi, produttori; elenco esportabile),
   Porte (port scan con profili; host, servizi, cambiamenti, statistiche), CVE.
 - Questa macchina: audit locale (rilievi, socket, pacchetti con i CVE, SUID,
   statistiche) e Log.
@@ -110,6 +111,36 @@ TLS obbligatorio fuori da 127.0.0.1). Con `--web` serve anche un'interfaccia
 web. Percorsi: `/v1/perimeters`, `/v1/recipes`, `/v1/runs`, `/v1/scans`
 (`/report`), `/v1/findings`, `/v1/modules`, `/v1/keys` (solo lo stato),
 `/v1/schemas/NOME`, `/v1/export`, `/v1/import`.
+
+## Identificazione dei dispositivi
+
+Dopo la scoperta della rete Morrigan chiede a ogni dispositivo chi è, solo
+con i protocolli con cui i dispositivi si presentano da sé, senza accessi né
+credenziali:
+
+- **mDNS / DNS-SD** (Bonjour, Avahi, Chromecast, AirPlay, stampanti IPP,
+  HomeKit, Matter…): servizi, nome `.local`, modello dai campi TXT
+  (`rpMd`, `am`, `md`, `ty`, `usb_MDL`, `model`);
+- **SSDP / UPnP**: la descrizione del dispositivo (produttore, modello, tipo),
+  letta solo dall'indirizzo che risponde;
+- **NetBIOS** (NBSTAT): nome del computer e gruppo di lavoro;
+- **DNS inverso**;
+- con i privilegi e l'opzione *Rileva il sistema con nmap*, anche `nmap -O`
+  e la versione dei servizi più comuni (più lento).
+
+Il tipo (router, access point, stampante, telefono, computer, NAS, TV,
+telecamera, domotica, macchina virtuale…) si ricava da queste fonti, poi
+dal gateway predefinito, dal nome e dal produttore della scheda di rete; un
+dispositivo che dice solo il suo MAC privato è un «dispositivo mobile».
+Ogni dispositivo dice da quali fonti vengono le sue informazioni. Le
+risposte valgono solo dagli indirizzi della rete scansionata; il giro dura
+circa 3 secondi.
+
+L'elenco dei dispositivi (Rete) e quello degli host (Porte) si esportano con
+*Esporta…* o `morrigan list ID` in testo, Markdown, CSV, TSV, JSON e HTML; il
+formato si sceglie con l'estensione del file. Nel CSV i campi che
+comincerebbero con `=`, `+`, `-` o `@` hanno un apostrofo davanti (niente
+formule nei fogli di calcolo da nomi che vengono dalla rete).
 
 ## Dipendenze
 
@@ -208,11 +239,15 @@ Windows e macOS.
     morrigan [--json] [--lang CODICE] COMANDO
 
     networks | tools            reti della macchina, strumenti disponibili
-    arp [RETE]                  dispositivi della LAN
+    arp [RETE] [--no-identify] [--deep]
+                                dispositivi della LAN, identificati (--deep: anche nmap -O)
     scan BERSAGLIO… [--profile discovery|quick|full|footprint|vuln] [--ports P]
     local                       audit di questa macchina
     cve ID [--refresh]          CVE di uno scan
     history | show ID | delete ID | report ID [--html|--json-report] [-o FILE]
+    list ID [--format txt|md|csv|tsv|json|html] [-o FILE]
+                                l'elenco dei dispositivi o degli host di uno scan
+                                (formato da --format o dall'estensione di -o)
     known [MAC NOME|--remove MAC]
     schedules | schedule-add … | schedule-set … | schedule-del ID | run-scheduled [ID]
     geo [IP…|-] [--scan ID]     posizione, rete e ASN degli indirizzi

@@ -23,17 +23,34 @@ func paginaRete() fyne.CanvasObject {
 	scelta := widget.NewSelect(nil, nil)
 	scelta.PlaceHolder = T("mr_nessuna_rete")
 	priv := widget.NewCheck(T("mr_con_privilegi"), nil)
+	// identificazione: mDNS, UPnP, NetBIOS e DNS sempre; nmap -O solo con i privilegi
+	identifica := widget.NewCheck(T("mr_identifica"), nil)
+	identifica.SetChecked(true)
+	profondo := widget.NewCheck(T("mr_identifica_os"), nil)
+	aggiornaProfondo := func() {
+		if priv.Checked && identifica.Checked && !priv.Disabled() {
+			profondo.Enable()
+		} else {
+			profondo.SetChecked(false)
+			profondo.Disable()
+		}
+	}
+	priv.OnChanged = func(bool) { aggiornaProfondo() }
+	identifica.OnChanged = func(bool) { aggiornaProfondo() }
+	aggiornaProfondo()
 	var scansiona *widget.Button
 	scansiona = pulsante(T("mr_scansiona"), func() {
 		i := scelta.SelectedIndex()
 		if i < 0 || i >= len(reti) {
 			return
 		}
-		st.avvia(audit.Options{Kind: audit.KindARP, Target: reti[i].CIDR, Privileged: priv.Checked})
+		st.avvia(audit.Options{Kind: audit.KindARP, Target: reti[i].CIDR, Privileged: priv.Checked,
+			NoIdentify: !identifica.Checked, DeepIdentify: profondo.Checked})
 	})
-	comandi := container.NewBorder(nil, nil, nil, aCapo(priv, scansiona), scelta)
+	comandi := container.NewVBox(container.NewBorder(nil, nil, nil, aCapo(priv, scansiona), scelta), aCapo(identifica, profondo))
 
 	sintesi := paragrafo("", "placeholder")
+	rigaSintesi := container.NewBorder(nil, nil, nil, bottoneEsporta(audit.KindARP, "morrigan-rete"), sintesi)
 	erroreScan := paragrafo("", "error")
 	spariti := paragrafo("", "warning")
 
@@ -48,15 +65,22 @@ func paginaRete() fyne.CanvasObject {
 			noto.Importance = widget.LowImportance
 			porte := widget.NewButton(T("mr_porte_di"), nil)
 			porte.Importance = widget.LowImportance
-			return riga(larghezze, cella("", widget.MediumImportance), cella("", widget.MediumImportance), cella("", widget.LowImportance),
-				cella("", widget.MediumImportance), aCapo(noto, porte, pulsanteLieve("⋯", nil)))
+			// sotto: tipo, marca e modello, sistema, nome annunciato
+			dettagli := widget.NewLabel("")
+			dettagli.Truncation = fyne.TextTruncateEllipsis
+			dettagli.Importance = widget.LowImportance
+			dettagli.TextStyle = fyne.TextStyle{Italic: true}
+			return container.NewVBox(riga(larghezze, cella("", widget.MediumImportance), cella("", widget.MediumImportance), cella("", widget.LowImportance),
+				cella("", widget.MediumImportance), aCapo(noto, porte, pulsanteLieve("⋯", nil))), dettagli)
 		},
 		func(i widget.ListItemID, o fyne.CanvasObject) {
 			if i >= len(dev) {
 				return
 			}
 			d := dev[i]
-			c := o.(*fyne.Container).Objects
+			vb := o.(*fyne.Container).Objects
+			c := vb[0].(*fyne.Container).Objects
+			vb[1].(*widget.Label).SetText(dettagliDispositivo(d))
 			ip, mac, prod, nome := c[0].(*widget.Label), c[1].(*widget.Label), c[2].(*widget.Label), c[3].(*widget.Label)
 			impostaCella(ip, d.IP, widget.MediumImportance)
 			impostaCella(mac, d.MAC, widget.MediumImportance)
@@ -104,12 +128,14 @@ func paginaRete() fyne.CanvasObject {
 	tDisp, tNuovi, tSconosc, tConosc, tCas, tSpariti := nuovaTessera(T("mr_rete_t_dispositivi")), nuovaTessera(T("mr_rete_t_nuovi")),
 		nuovaTessera(T("mr_rete_t_sconosciuti")), nuovaTessera(T("mr_rete_t_noti")), nuovaTessera(T("mr_rete_t_casuali")), nuovaTessera(T("mr_rete_t_spariti"))
 	produttori := container.NewVBox()
+	perTipo := container.NewVBox()
 	cambi := container.NewVBox()
 	difesa := container.NewVBox()
 	tabs := schede(
 		container.NewTabItem(T("mr_rete_scheda_dispositivi"), container.NewBorder(testa, nil, nil, nil, lista)),
 		container.NewTabItem(T("mr_rete_scheda_cambi"), scorri(cambi)),
 		container.NewTabItem(T("mr_scheda_difesa"), scorri(difesa)),
+		container.NewTabItem(T("mr_rete_scheda_tipi"), scorri(perTipo)),
 		container.NewTabItem(T("mr_rete_scheda_produttori"), scorri(produttori)),
 	)
 	risultati := container.NewBorder(filaTessere(tDisp, tNuovi, tSconosc, tConosc, tCas, tSpariti), nil, nil, nil, tabs)
@@ -177,7 +203,13 @@ func paginaRete() fyne.CanvasObject {
 		// tessere, produttori, cambiamenti
 		sconosc, noti, cas := 0, 0, 0
 		perProd := map[string]int{}
+		tipi := map[string]int{}
 		for _, d := range s.Devices {
+			if t := audit.NomeTipo(d.Type); t != "" {
+				tipi[t]++
+			} else {
+				tipi[T("mr_sconosciuto")]++
+			}
 			switch {
 			case d.Known:
 				noti++
@@ -234,6 +266,11 @@ func paginaRete() fyne.CanvasObject {
 		tSpariti.Numero(nSpariti, cAttenzion)
 		produttori.Objects = []fyne.CanvasObject{classifica(T("mr_rete_per_produttore"), ordinaConti(perProd), 30)}
 		produttori.Refresh()
+		perTipo.Objects = []fyne.CanvasObject{classifica(T("mr_rete_per_tipo"), ordinaConti(tipi), 30)}
+		if !s.Identified {
+			perTipo.Objects = append([]fyne.CanvasObject{paragrafo(T("mr_rete_non_identificati"), "placeholder")}, perTipo.Objects...)
+		}
+		perTipo.Refresh()
 		if len(dev) == 0 && s.Changes == nil {
 			corpo.Objects[1].(*fyne.Container).Objects[1].(*widget.Label).SetText(T("mr_nessun_dispositivo"))
 			corpo.Objects[1].Show()
@@ -251,7 +288,7 @@ func paginaRete() fyne.CanvasObject {
 	st.ascolta(tNoti, func() { lista.Refresh() })
 	aggiornaBase()
 	aggiorna()
-	testaPagina := container.NewVBox(aiuto, comandi, sintesi, erroreScan, spariti)
+	testaPagina := container.NewVBox(aiuto, comandi, rigaSintesi, erroreScan, spariti)
 	return container.NewBorder(testaPagina, nil, nil, nil, corpo)
 }
 
@@ -270,4 +307,30 @@ func chiediNome(d audit.Device) {
 	dlg.Resize(fyne.NewSize(420, 160))
 	dlg.Show()
 	st.win.Canvas().Focus(e)
+}
+
+// dettagliDispositivo: "Stampante · HP LaserJet Pro M404dn · Linux · NPI1A2B3C"
+func dettagliDispositivo(d audit.Device) string {
+	var l []string
+	if t := audit.NomeTipo(d.Type); t != "" {
+		l = append(l, t)
+	}
+	mm := strings.TrimSpace(d.Brand + " " + d.Model)
+	// il modello contiene già la marca ("HP LaserJet…")
+	if d.Brand != "" && strings.HasPrefix(strings.ToLower(d.Model), strings.ToLower(d.Brand)) {
+		mm = d.Model
+	}
+	if mm != "" {
+		l = append(l, mm)
+	}
+	if d.OS != "" {
+		l = append(l, d.OS)
+	}
+	if d.Hostname != "" && !strings.EqualFold(d.Hostname, d.Name) {
+		l = append(l, d.Hostname)
+	}
+	if len(l) == 0 {
+		return "—"
+	}
+	return strings.Join(l, " · ")
 }

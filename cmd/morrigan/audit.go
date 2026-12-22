@@ -24,7 +24,7 @@ import (
 	"github.com/guidocauli/morrigan/internal/paths"
 )
 
-const auditForm = "networks|tools | deps [--all] | " + usoIncarichi + " | " + usoRilievi + " | " + usoDifesa + " | arp [NETWORK] | scan TARGET... [--profile discovery|quick|full|footprint|vuln] [--ports P] [--no-cve] | local | [--priv] [--follow] | cve ID [--refresh] [--follow] | cve-key [KEY|--remove] | history | show ID | delete ID | report ID [--html|--json-report] [-o FILE] | known [MAC NAME|--remove MAC] | schedules | schedule-add KIND TARGET --every MIN [--profile P] [--ports P] [--no-notify] | schedule-set ID enabled|notify true|false | schedule-del ID | run-scheduled [ID] | timer [status|install|remove]"
+const auditForm = "networks|tools | deps [--all] | " + usoIncarichi + " | " + usoRilievi + " | " + usoDifesa + " | arp [NETWORK] [--no-identify] [--deep] | scan TARGET... [--profile discovery|quick|full|footprint|vuln] [--ports P] [--no-cve] | local | [--priv] [--follow] | cve ID [--refresh] [--follow] | cve-key [KEY|--remove] | history | show ID | delete ID | report ID [--html|--json-report] [-o FILE] | list ID [--format txt|md|csv|tsv|json|html] [-o FILE] | known [MAC NAME|--remove MAC] | schedules | schedule-add KIND TARGET --every MIN [--profile P] [--ports P] [--no-notify] | schedule-set ID enabled|notify true|false | schedule-del ID | run-scheduled [ID] | timer [status|install|remove]"
 
 func cmdAudit(dir string, args []string) error {
 	if len(args) > 0 {
@@ -43,7 +43,7 @@ func cmdAudit(dir string, args []string) error {
 	// opzioni comuni
 	var resto []string
 	priv, follow, formato, uscita, profilo, porte, ogni, notifica, rimuovi := false, false, "html", "", "", "", 0, true, false
-	noCVE, rifai := false, false
+	noCVE, rifai, noIdent, profondo, formatoEsp := false, false, false, false, ""
 	for i := 1; i < len(args); i++ {
 		a := args[i]
 		valore := func() string {
@@ -78,6 +78,12 @@ func cmdAudit(dir string, args []string) error {
 			noCVE = true
 		case "--refresh":
 			rifai = true
+		case "--no-identify":
+			noIdent = true
+		case "--deep":
+			profondo = true
+		case "--format":
+			formatoEsp = valore()
 		default:
 			resto = append(resto, a)
 		}
@@ -94,7 +100,8 @@ func cmdAudit(dir string, args []string) error {
 		if kind == audit.KindPorts && len(resto) == 0 {
 			return i18n.E("cli.form", i18n.Msg(auditForm))
 		}
-		return auditRun(audit.Options{Kind: kind, Target: strings.Join(resto, " "), Profile: profilo, Ports: porte, Privileged: priv, NoCVE: noCVE, Dir: dir}, follow)
+		return auditRun(audit.Options{Kind: kind, Target: strings.Join(resto, " "), Profile: profilo, Ports: porte, Privileged: priv, NoCVE: noCVE,
+			NoIdentify: noIdent, DeepIdentify: profondo, Dir: dir}, follow)
 	case "cve":
 		if len(resto) != 1 {
 			return i18n.E("cli.form", i18n.Msg(auditForm))
@@ -174,6 +181,32 @@ func cmdAudit(dir string, args []string) error {
 		}
 		fmt.Println(uscita)
 		return nil
+	case "list":
+		// l'elenco di uno scan (dispositivi o host): il formato da --format o
+		// dall'estensione di -o (senza: testo, sullo standard output)
+		if len(resto) != 1 {
+			return i18n.E("cli.form", i18n.Msg(auditForm))
+		}
+		s, err := audit.Load(resto[0])
+		if err != nil {
+			return err
+		}
+		f := formatoEsp
+		if f == "" && uscita != "" && uscita != "-" {
+			f = audit.FormatoDa(uscita)
+		}
+		if f == "" {
+			f = "txt"
+		}
+		b, err := audit.Esporta(s, strings.ToLower(f))
+		if err != nil {
+			return err
+		}
+		if uscita == "" || uscita == "-" {
+			_, err = os.Stdout.Write(b)
+			return err
+		}
+		return os.WriteFile(uscita, b, 0o600)
 	case "known":
 		if len(resto) == 0 {
 			return printJSON(audit.Known(dir))

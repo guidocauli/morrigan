@@ -2,6 +2,16 @@
 
 ## In sviluppo
 
+### Rete: dispositivi identificati, elenco esportabile
+- Dopo la scoperta, ogni dispositivo viene identificato da mDNS/DNS-SD,
+  SSDP/UPnP, NetBIOS e DNS inverso (e con i privilegi, a scelta, da
+  nmap -O): tipo, marca, modello, sistema operativo, nome annunciato, gruppo
+  di lavoro, servizi e fonti. Sotto ogni dispositivo una riga con tipo,
+  marca e modello, sistema e nome; nuova scheda Tipi.
+- Porte: il tipo di dispositivo dalla classe del sistema di nmap.
+- *Esporta…* (Rete e Porte) e `morrigan list ID`: testo, Markdown, CSV,
+  TSV, JSON, HTML; CSV protetto dalle formule.
+
 ### Finestre strette (window manager tiling)
 - Testo e pulsanti non escono più dalla finestra: file di pulsanti e opzioni
   vanno a capo, i campi in colonne diventano righe, le tessere dei conti si
