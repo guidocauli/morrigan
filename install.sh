@@ -688,7 +688,11 @@ if [ "$GUI" = 1 ]; then
 		CC=cc
 		export CC
 	fi
-	(cd "$SRC" && CGO_ENABLED=1 esegui go build -trimpath -ldflags "$LDF" -o "$OUT/morrigan-gui" ./cmd/morrigan-gui)
+	# testo nitido alle scale frazionarie: due file di Fyne modificati solo
+	# per la compilazione; se non si può, resta il testo normale
+	NITIDO=
+	[ "$PROVA" = 1 ] || NITIDO=$(cd "$SRC" && go run ./tools/nitido 2>/dev/null) || NITIDO=
+	(cd "$SRC" && CGO_ENABLED=1 esegui go build -trimpath ${NITIDO:+-overlay "$NITIDO"} -ldflags "$LDF" -o "$OUT/morrigan-gui" ./cmd/morrigan-gui)
 fi
 
 fi

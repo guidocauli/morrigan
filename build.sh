@@ -35,17 +35,21 @@ for t in linux/amd64 linux/arm64 windows/amd64 windows/arm64 darwin/amd64 darwin
 	echo "morrigan      $os/$arch"
 done
 
+# testo nitido alle scale frazionarie: due file di Fyne modificati per la
+# compilazione (tools/nitido)
+O=$(go run ./tools/nitido)
+
 # GUI del sistema corrente
 os=$(go env GOOS); arch=$(go env GOARCH); ext=; [ "$os" = windows ] && ext=.exe
 G="$L"; [ "$os" = windows ] && G="$G -H windowsgui"
 mkdir -p "dist/$os-$arch"
-go build -trimpath -ldflags "$G" -o "dist/$os-$arch/morrigan-gui$ext" ./cmd/morrigan-gui
+go build -trimpath -overlay "$O" -ldflags "$G" -o "dist/$os-$arch/morrigan-gui$ext" ./cmd/morrigan-gui
 echo "morrigan-gui  $os/$arch"
 
 # GUI per Windows da Linux con mingw-w64
 if [ "$os" != windows ] && command -v x86_64-w64-mingw32-gcc >/dev/null; then
 	CGO_ENABLED=1 GOOS=windows GOARCH=amd64 CC=x86_64-w64-mingw32-gcc \
-		go build -trimpath -ldflags "$L -H windowsgui" -o dist/windows-amd64/morrigan-gui.exe ./cmd/morrigan-gui
+		go build -trimpath -overlay "$O" -ldflags "$L -H windowsgui" -o dist/windows-amd64/morrigan-gui.exe ./cmd/morrigan-gui
 	echo "morrigan-gui  windows/amd64"
 fi
 

@@ -20,7 +20,7 @@ var fontMono []byte
 var iconaPNG []byte
 
 var (
-	risorsaFont  = fyne.NewStaticResource("CoreHackMono.ttf", fontMono)
+	risorsaFont  = &carattere{Resource: fyne.NewStaticResource("CoreHackMono.ttf", fontMono)}
 	risorsaIcona = fyne.NewStaticResource("morrigan.png", iconaPNG)
 )
 
@@ -48,7 +48,10 @@ func alfa(c color.NRGBA, a float64) color.NRGBA {
 }
 
 // temaNext: sempre scuro, qualunque sia la variante del sistema.
-type temaNext struct{}
+type temaNext struct {
+	// scala: pixel reali per unità logica della finestra (0 = non si sa)
+	scala float32
+}
 
 func (temaNext) Color(n fyne.ThemeColorName, _ fyne.ThemeVariant) color.Color {
 	switch n {
@@ -108,16 +111,16 @@ func (temaNext) Font(fyne.TextStyle) fyne.Resource { return risorsaFont }
 
 func (temaNext) Icon(n fyne.ThemeIconName) fyne.Resource { return theme.DefaultTheme().Icon(n) }
 
-func (temaNext) Size(n fyne.ThemeSizeName) float32 {
+func (t temaNext) Size(n fyne.ThemeSizeName) float32 {
 	switch n {
 	case theme.SizeNameText:
-		return 13
+		return corpoIntero(13, t.scala)
 	case theme.SizeNameCaptionText:
-		return 11
+		return corpoIntero(11, t.scala)
 	case theme.SizeNameHeadingText:
-		return 20
+		return corpoIntero(20, t.scala)
 	case theme.SizeNameSubHeadingText:
-		return 15
+		return corpoIntero(15, t.scala)
 	case theme.SizeNameInputRadius, theme.SizeNameSelectionRadius:
 		return 0
 	case theme.SizeNameInputBorder:

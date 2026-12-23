@@ -1,5 +1,18 @@
 # Morrigan — modifiche
 
+## 2026.12.3
+
+### Testo nitido alle scale frazionarie
+- Al 125%, 150%, 175% e oltre il testo dell'interfaccia non è più sfocato:
+  CoreHack Mono ha una versione disegnata sui pixel per ogni misura, ogni
+  lettera cade su un pixel intero, e il testo non viene più allungato di un
+  pixel in altezza. I corpi seguono la scala della finestra (a 150% il testo
+  è un paio di punti percentuali più largo). A scala 100% non cambia niente.
+
+### Correzioni
+- In una tessera molto stretta le parti della finestra non si sovrappongono
+  più: quello che non ci sta esce dal bordo.
+
 ## 2026.12.2
 
 ### Correzioni

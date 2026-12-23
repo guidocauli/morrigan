@@ -30,7 +30,9 @@ jobs:
         shell: bash
         run: |
           if [ "$RUNNER_OS" = Windows ]; then F="-H windowsgui"; fi
-          go build -trimpath -ldflags "-s -w $F" -o out/ ./cmd/morrigan-gui
+          O=$(go run ./tools/nitido)
+          go test -overlay "$O" ./cmd/morrigan-gui
+          go build -trimpath -overlay "$O" -ldflags "-s -w $F" -o out/ ./cmd/morrigan-gui
       - name: Installatore (prove, Linux)
         if: runner.os == 'Linux'
         run: |
@@ -40,7 +42,7 @@ jobs:
       - name: Pacchetto universale (macOS)
         if: runner.os == 'macOS'
         run: |
-          CGO_ENABLED=1 GOARCH=amd64 CC="clang -arch x86_64" go build -trimpath -o out/morrigan-gui-amd64 ./cmd/morrigan-gui
+          CGO_ENABLED=1 GOARCH=amd64 CC="clang -arch x86_64" go build -trimpath -overlay "$(go run ./tools/nitido)" -o out/morrigan-gui-amd64 ./cmd/morrigan-gui
           lipo -create -output out/morrigan-gui-universal out/morrigan-gui out/morrigan-gui-amd64
           lipo -info out/morrigan-gui-universal
           sh packaging/mac-app.sh out/morrigan-gui-universal 0.0.0 out

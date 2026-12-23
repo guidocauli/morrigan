@@ -55,10 +55,12 @@ jobs:
           L="-s -w -X main.version=$V"
           P=morrigan-$V-${{ matrix.nome }}
           mkdir -p "out/$P"
+          # testo nitido alle scale frazionarie (due file di Fyne modificati)
+          O=$(go run ./tools/nitido)
           case "${{ matrix.nome }}" in
           linux-*)
             CGO_ENABLED=0 go build -trimpath -ldflags "$L" -o "out/$P/morrigan" ./cmd/morrigan
-            go build -trimpath -ldflags "$L" -o "out/$P/morrigan-gui" ./cmd/morrigan-gui
+            go build -trimpath -overlay "$O" -ldflags "$L" -o "out/$P/morrigan-gui" ./cmd/morrigan-gui
             cp packaging/io.github.guidocauli.morrigan.desktop packaging/morrigan.svg packaging/morrigan.png "out/$P/"
             ;;
           windows-*)
@@ -68,14 +70,14 @@ jobs:
               (cd cmd/$d && "$(go env GOPATH)/bin/go-winres" make --in winres/winres.json --arch amd64,arm64 --out rsrc --product-version "$V" --file-version "$V")
             done
             CGO_ENABLED=0 go build -trimpath -ldflags "$L" -o "out/$P/morrigan.exe" ./cmd/morrigan
-            go build -trimpath -ldflags "$L -H windowsgui" -o "out/$P/morrigan-gui.exe" ./cmd/morrigan-gui
+            go build -trimpath -overlay "$O" -ldflags "$L -H windowsgui" -o "out/$P/morrigan-gui.exe" ./cmd/morrigan-gui
             ;;
           macos-*)
             # binari universali: arm64 e amd64 (clang di Xcode compila per entrambi)
             for a in arm64 amd64; do
               c=arm64; [ $a = amd64 ] && c=x86_64
               CGO_ENABLED=0 GOARCH=$a go build -trimpath -ldflags "$L" -o "out/morrigan-$a" ./cmd/morrigan
-              CGO_ENABLED=1 GOARCH=$a CC="clang -arch $c" go build -trimpath -ldflags "$L" -o "out/morrigan-gui-$a" ./cmd/morrigan-gui
+              CGO_ENABLED=1 GOARCH=$a CC="clang -arch $c" go build -trimpath -overlay "$O" -ldflags "$L" -o "out/morrigan-gui-$a" ./cmd/morrigan-gui
             done
             lipo -create -output "out/$P/morrigan" out/morrigan-arm64 out/morrigan-amd64
             lipo -create -output out/morrigan-gui out/morrigan-gui-arm64 out/morrigan-gui-amd64

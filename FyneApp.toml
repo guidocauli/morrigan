@@ -3,5 +3,5 @@
 Icon = "packaging/morrigan.png"
 Name = "Morrigan"
 ID = "io.github.guidocauli.morrigan"
-Version = "2026.12.2"
+Version = "2026.12.3"
 Build = 1

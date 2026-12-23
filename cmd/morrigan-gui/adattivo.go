@@ -245,7 +245,9 @@ func (l *riallineaLayout) MinSize(o []fyne.CanvasObject) fyne.Size {
 func (l *riallineaLayout) Layout(o []fyne.CanvasObject, dim fyne.Size) {
 	for _, x := range o {
 		x.Move(fyne.NewPos(0, 0))
-		x.Resize(dim)
+		// una tessera più piccola del minimo taglia il bordo, invece di
+		// sovrapporre le parti
+		x.Resize(dim.Max(x.MinSize()))
 	}
 	if dim == l.ultima || dim.Width <= 0 {
 		return
@@ -254,8 +256,17 @@ func (l *riallineaLayout) Layout(o []fyne.CanvasObject, dim fyne.Size) {
 	if l.timer != nil {
 		l.timer.Stop()
 	}
+	l.tra(o)
+}
+
+func (l *riallineaLayout) tra(o []fyne.CanvasObject) {
 	l.timer = time.AfterFunc(150*time.Millisecond, func() {
 		fyne.Do(func() {
+			// un'altra scala cambia i corpi del testo: le misure nuove vogliono
+			// un giro in più
+			if len(o) > 0 && seguiScala(o[0]) {
+				l.tra(o)
+			}
 			for _, x := range o {
 				x.Refresh()
 			}

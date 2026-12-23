@@ -224,7 +224,15 @@ if ($Precompilato) {
             Passo compilo 'morrigan-gui' $Versione
             $env:CGO_ENABLED = '1'
             # programma grafico: niente console
-            Esegui go build -trimpath -ldflags "$Ldf -H windowsgui" -o (Join-Path $Out 'morrigan-gui.exe') ./cmd/morrigan-gui
+            # testo nitido alle scale frazionarie: due file di Fyne modificati
+            # solo per la compilazione; se non si può, resta il testo normale
+            $Nitido = @()
+            if (-not $DryRun) {
+                $env:CGO_ENABLED = '0'
+                try { $n = go run ./tools/nitido 2>$null; if ($LASTEXITCODE -eq 0 -and $n) { $Nitido = @('-overlay', "$n".Trim()) } } catch {}
+                $env:CGO_ENABLED = '1'
+            }
+            Esegui go build -trimpath @Nitido -ldflags "$Ldf -H windowsgui" -o (Join-Path $Out 'morrigan-gui.exe') ./cmd/morrigan-gui
         }
     } finally {
         Pop-Location

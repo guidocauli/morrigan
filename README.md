@@ -247,6 +247,12 @@ finti, più un'installazione vera in una cartella temporanea).
     go build ./cmd/morrigan     solo la riga di comando (senza cgo)
     go build ./cmd/morrigan-gui la GUI (Fyne, serve cgo)
 
+Con le scale frazionarie dello schermo (125%, 150%) il testo della GUI è
+nitido se si compila con due file di Fyne modificati, come fanno `build.sh`,
+gli installatori e le release:
+
+    go build -overlay "$(go run ./tools/nitido)" ./cmd/morrigan-gui
+
 Per la GUI servono un compilatore C e le librerie di OpenGL e X11:
 
     Debian/Ubuntu   apt install gcc libgl1-mesa-dev xorg-dev libxkbcommon-dev libwayland-dev
