@@ -1,6 +1,12 @@
 # Morrigan — modifiche
 
-## In sviluppo
+## 2026.12.2
+
+### Correzioni
+- Avvisi: se un webhook non risponde, il messaggio d'errore (stato degli
+  avvisi, journal) riporta solo il nome del server, non l'indirizzo completo
+  con il suo segreto.
+- Rete: i nomi UPnP lunghi non si tagliano più a metà di un carattere.
 
 ### Misura giusta fin dall'avvio
 - All'avvio in un window manager tiling (Core:WM, Sway…) Fyne riceveva la

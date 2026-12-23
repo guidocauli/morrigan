@@ -476,7 +476,7 @@ func leggiUPnP(b []byte) []upnpDevice {
 		for _, f := range []*string{&l[i].Type, &l[i].FriendlyName, &l[i].Manufacturer, &l[i].ModelName, &l[i].ModelNumber, &l[i].ModelDesc} {
 			*f = strings.TrimSpace(*f)
 			if len(*f) > 120 {
-				*f = (*f)[:120]
+				*f = strings.ToValidUTF8((*f)[:120], "") // non a metà di un carattere
 			}
 		}
 	}

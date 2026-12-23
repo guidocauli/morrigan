@@ -442,3 +442,17 @@ func TestConfigAvvisi(t *testing.T) {
 		t.Error("permessi del file degli avvisi")
 	}
 }
+
+// L'indirizzo di un webhook è un segreto: un errore di rete non lo riporta.
+func TestErroreWebhookSenzaSegreto(t *testing.T) {
+	srv := httptest.NewServer(http.NotFoundHandler())
+	ind := srv.URL
+	srv.Close()
+	err := inviaWebhook(context.Background(), Webhook{URL: ind + "/services/SEGRETO", Format: "json"}, &Messaggio{Titolo: "x"})
+	if err == nil {
+		t.Fatal("il server è chiuso: serviva un errore")
+	}
+	if strings.Contains(err.Error(), "SEGRETO") {
+		t.Errorf("il segreto è nell'errore: %v", err)
+	}
+}

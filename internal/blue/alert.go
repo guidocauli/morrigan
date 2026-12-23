@@ -22,6 +22,7 @@ import (
 	"net"
 	"net/http"
 	"net/smtp"
+	"net/url"
 	"os"
 	"path/filepath"
 	"strconv"
@@ -330,6 +331,12 @@ func inviaWebhook(ctx context.Context, w Webhook, m *Messaggio) error {
 	req.Header.Set("Content-Type", "application/json")
 	resp, err := http.DefaultClient.Do(req)
 	if err != nil {
+		// l'errore di net/http riporta l'indirizzo, che nei webhook è un
+		// segreto: finirebbe nello stato degli avvisi e nel journal
+		var ue *url.Error
+		if errors.As(err, &ue) {
+			return fmt.Errorf("%s: %w", req.URL.Host, ue.Err)
+		}
 		return err
 	}
 	defer resp.Body.Close()

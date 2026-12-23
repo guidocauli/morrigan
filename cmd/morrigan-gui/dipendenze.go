@@ -76,16 +76,12 @@ func paginaDipendenze() fyne.CanvasObject {
 				impostaParagrafo(sistema, T("deps_gestore", runtime.GOOS+"/"+runtime.GOARCH, g), "placeholder")
 				elenco.Objects = nil
 				ruolo := ""
-				var mancanti []string
 				for _, d := range l {
 					if d.Ruolo != ruolo {
 						ruolo = d.Ruolo
 						elenco.Add(container.NewPadded(titoletto(strings.ToUpper(T("deps_r_" + ruolo)))))
 					}
 					elenco.Add(riga(d))
-					if !d.Presente && d.Ruolo != deps.Facoltativa {
-						mancanti = append(mancanti, d.Nome)
-					}
 				}
 				elenco.Refresh()
 				tutto.Objects = nil
