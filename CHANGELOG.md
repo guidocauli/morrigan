@@ -9,6 +9,11 @@
   pixel in altezza. I corpi seguono la scala della finestra (a 150% il testo
   è un paio di punti percentuali più largo). A scala 100% non cambia niente.
 
+### Pacchetti
+- Le release contengono solo i pacchetti per Linux (amd64 e arm64: archivio,
+  .deb, .rpm, Arch). Su Windows, macOS e BSD Morrigan si installa dal
+  sorgente con gli stessi installatori.
+
 ### Correzioni
 - In una tessera molto stretta le parti della finestra non si sovrappongono
   più: quello che non ci sta esce dal bordo.

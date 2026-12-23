@@ -1,7 +1,8 @@
 # Morrigan — Guido Cauli — github.com/guidocauli/morrigan
 # Al push di un tag v* (o alla pubblicazione di una release dal sito, o a
-# mano con il tag): compila in nativo per ogni sistema e allega alla release
-# un pacchetto per sistema e le impronte SHA256.
+# mano con il tag): compila per Linux (amd64 e arm64) e allega alla release i
+# pacchetti e le impronte SHA256. Windows, macOS e BSD solo a mano, con
+# l'opzione "tutti".
 name: release
 on:
   push:
@@ -13,6 +14,10 @@ on:
       tag:
         description: tag da pubblicare (es. v2026.12.1)
         required: true
+      tutti:
+        description: anche Windows, macOS e BSD
+        type: boolean
+        default: false
 
 permissions:
   contents: write
@@ -27,11 +32,9 @@ jobs:
       # un sistema che non parte non ferma gli altri (vedi pubblica)
       fail-fast: false
       matrix:
-        include:
-          - { os: ubuntu-latest, nome: linux-amd64 }
-          - { os: ubuntu-24.04-arm, nome: linux-arm64 }
-          - { os: windows-latest, nome: windows-amd64 }
-          - { os: macos-latest, nome: macos-universal }
+        include: ${{ fromJSON(inputs.tutti
+          && '[{"os":"ubuntu-latest","nome":"linux-amd64"},{"os":"ubuntu-24.04-arm","nome":"linux-arm64"},{"os":"windows-latest","nome":"windows-amd64"},{"os":"macos-latest","nome":"macos-universal"}]'
+          || '[{"os":"ubuntu-latest","nome":"linux-amd64"},{"os":"ubuntu-24.04-arm","nome":"linux-arm64"}]') }}
     runs-on: ${{ matrix.os }}
     env:
       TAG: ${{ inputs.tag || github.ref_name }}
@@ -117,6 +120,7 @@ jobs:
             out/*.pkg.tar.zst
 
   bsd:
+    if: ${{ inputs.tutti }}
     runs-on: ubuntu-latest
     env:
       TAG: ${{ inputs.tag || github.ref_name }}
@@ -148,9 +152,7 @@ jobs:
 
   pubblica:
     needs: [pacchetti, bsd]
-    # i runner macOS a volte mancano per ore: la release esce comunque con
-    # Linux, Windows e BSD; poi "Re-run failed jobs" aggiunge macOS e rifà le
-    # impronte
+    # anche se un sistema facoltativo non parte o è saltato: Linux deve esserci
     if: ${{ !cancelled() }}
     runs-on: ubuntu-latest
     env:
@@ -167,10 +169,9 @@ jobs:
       - name: Pacchetti indispensabili
         run: |
           V=${TAG#v}
-          for f in linux-amd64.tar.gz linux-arm64.tar.gz windows-amd64.zip freebsd-cli.tar.gz; do
+          for f in linux-amd64.tar.gz linux-arm64.tar.gz; do
             test -s "art/morrigan-$V-$f" || { echo "::error::manca morrigan-$V-$f"; exit 1; }
           done
-          test -s "art/morrigan-$V-macos-universal.zip" || echo "::warning::manca macOS: ripetere i job falliti"
       - name: Note e impronte
         run: |
           set -e

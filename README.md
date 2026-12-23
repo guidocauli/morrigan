@@ -230,7 +230,7 @@ pacman, zypper, apk, xbps, pkg, pkg_add, pkgin e Homebrew; installa Go
 ufficiale se quello del sistema è più vecchio di 1.21. Funziona anche fuori
 dal repository (scarica il sorgente). Sui BSD è scritto in sh, non serve bash.
 
-Windows (PowerShell, dal sorgente o dall'archivio .zip della release):
+Windows (PowerShell, dal sorgente):
 
     powershell -ExecutionPolicy Bypass -File install.ps1 [-Timer] [-NoGui] [-Uninstall]
 
@@ -456,11 +456,11 @@ e il workflow della release le rigenerano con la versione della release.
 
 ### Rilasci
 
-Le release su GitHub hanno un pacchetto per sistema: Linux amd64 e arm64
-(programmi, voce di menu e icona), macOS universale (`Morrigan.app` e la riga
-di comando), Windows amd64, e la sola riga di comando per FreeBSD, OpenBSD e
-NetBSD. Le crea il workflow `.github/workflows/release.yml` al push di un tag
-`v*`; `SHA256SUMS` ha le impronte di tutti i file.
+Le release su GitHub sono per Linux, amd64 e arm64: archivio con programmi,
+voce di menu e icona, e pacchetti .deb, .rpm e Arch. Le crea il workflow
+`.github/workflows/release.yml` al push di un tag `v*`; `SHA256SUMS` ha le
+impronte di tutti i file. Avviato a mano con l'opzione «tutti» compila anche
+per Windows, macOS e i BSD; altrimenti lì si installa dal sorgente.
 
 ## Licenza
 

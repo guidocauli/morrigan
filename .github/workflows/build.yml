@@ -1,18 +1,24 @@
 # Morrigan — Guido Cauli <guido.cauli@gmail.com>
-# Compila riga di comando e interfaccia grafica sui tre sistemi principali.
+# Compila riga di comando e interfaccia grafica su Linux; Windows e macOS solo
+# a mano, con l'opzione "tutti".
 name: build
 on:
   push:
     branches: [main]
   pull_request:
   workflow_dispatch:
+    inputs:
+      tutti:
+        description: anche Windows e macOS
+        type: boolean
+        default: false
 
 jobs:
   build:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, windows-latest, macos-latest]
+        os: ${{ fromJSON(inputs.tutti && '["ubuntu-latest","windows-latest","macos-latest"]' || '["ubuntu-latest"]') }}
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v4
