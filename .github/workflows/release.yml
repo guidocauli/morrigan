@@ -24,7 +24,8 @@ concurrency:
 jobs:
   pacchetti:
     strategy:
-      fail-fast: true
+      # un sistema che non parte non ferma gli altri (vedi pubblica)
+      fail-fast: false
       matrix:
         include:
           - { os: ubuntu-latest, nome: linux-amd64 }
@@ -147,6 +148,10 @@ jobs:
 
   pubblica:
     needs: [pacchetti, bsd]
+    # i runner macOS a volte mancano per ore: la release esce comunque con
+    # Linux, Windows e BSD; poi "Re-run failed jobs" aggiunge macOS e rifà le
+    # impronte
+    if: ${{ !cancelled() }}
     runs-on: ubuntu-latest
     env:
       TAG: ${{ inputs.tag || github.ref_name }}
@@ -159,6 +164,13 @@ jobs:
         with:
           path: art
           merge-multiple: true
+      - name: Pacchetti indispensabili
+        run: |
+          V=${TAG#v}
+          for f in linux-amd64.tar.gz linux-arm64.tar.gz windows-amd64.zip freebsd-cli.tar.gz; do
+            test -s "art/morrigan-$V-$f" || { echo "::error::manca morrigan-$V-$f"; exit 1; }
+          done
+          test -s "art/morrigan-$V-macos-universal.zip" || echo "::warning::manca macOS: ripetere i job falliti"
       - name: Note e impronte
         run: |
           set -e
